@@ -16,6 +16,19 @@ export async function POST(request: Request) {
   });
 
   if (!verificationToken || verificationToken.expires < new Date()) {
+    // O token já pode ter sido consumido por uma chamada anterior (ex.: o
+    // efeito da página rodando duas vezes em desenvolvimento, ou a pessoa
+    // clicando no link de novo). Se o e-mail já está confirmado, trata como
+    // sucesso em vez de erro.
+    const usuario = await prisma.user.findUnique({
+      where: { email },
+      select: { emailVerified: true },
+    });
+
+    if (usuario?.emailVerified) {
+      return NextResponse.json({ verified: true });
+    }
+
     return NextResponse.json({ error: "token_invalido_ou_expirado" }, { status: 400 });
   }
 

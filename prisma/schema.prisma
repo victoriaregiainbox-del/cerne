@@ -1,0 +1,721 @@
+// Schema de dados do Cerne.
+// Visão geral em DECISOES.md. Convenção: tabelas em inglês (padrão do ecossistema
+// Prisma/Next), textos e enums de domínio em português (é o que aparece pra usuária
+// via Prisma Studio e em logs).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Conta e autenticação (modelo padrão do Auth.js, estendido)
+// ---------------------------------------------------------------------------
+
+model User {
+  id             String    @id @default(cuid())
+  name           String?
+  email          String    @unique
+  emailVerified  DateTime?
+  image          String?
+  passwordHash   String? // null quando a conta só usa login Google
+  sessionVersion Int       @default(0) // incrementado para invalidar sessões (logout de todos os dispositivos)
+
+  // Preferências
+  theme       Theme     @default(SISTEMA)
+  language    String    @default("pt-BR")
+  timezone    String    @default("America/Sao_Paulo")
+  onboardedAt DateTime?
+
+  // Onboarding / disponibilidade declarada
+  weeklyHoursAvailable Int? // horas por semana disponíveis para estudo
+  availability         Json? // [{ weekday: 1, startMinute: 1200, endMinute: 1320 }, ...]
+
+  // Notificações (tudo desligável individualmente)
+  notifyStudyReminderApp   Boolean @default(true)
+  notifyStudyReminderEmail Boolean @default(true)
+  notifyReviewDueApp       Boolean @default(true)
+  notifyReviewDueEmail     Boolean @default(false)
+  notifyGoalAtRiskApp      Boolean @default(true)
+  notifyGoalAtRiskEmail    Boolean @default(true)
+  notifyWeeklyReportEmail  Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  accounts            Account[]
+  sessions            Session[]
+  tracks              Track[]
+  studySessions       StudySession[]
+  reviewCards         ReviewCard[]
+  quizzes             Quiz[]
+  questionAttempts    QuestionAttempt[]
+  notes               Note[]
+  goals               Goal[]
+  calendarEvents      CalendarEvent[]
+  calendarIntegration GoogleIntegration?
+  achievements        UserAchievement[]
+  notifications       Notification[]
+  weeklyReports       WeeklyReport[]
+
+  @@map("users")
+}
+
+enum Theme {
+  CLARO
+  ESCURO
+  SISTEMA
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+// Tokens do Google (Calendar/Drive) cifrados no banco, separados de Account
+// porque carregam escopos incrementais pedidos depois do cadastro.
+model GoogleIntegration {
+  id                    String    @id @default(cuid())
+  userId                String    @unique
+  calendarEnabled       Boolean   @default(false)
+  driveEnabled          Boolean   @default(false)
+  encryptedAccessToken  String?   @db.Text
+  encryptedRefreshToken String?   @db.Text
+  tokenExpiresAt        DateTime?
+  scopes                String[]
+  studyCalendarId       String? // id do calendário "Cerne" criado na conta da usuária
+  driveFolderId         String?
+  watchChannelId        String? // canal de notificação/webhook do Calendar
+  watchExpiresAt        DateTime?
+  lastSyncAt            DateTime?
+  lastSyncError         String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("google_integrations")
+}
+
+// ---------------------------------------------------------------------------
+// Estrutura de estudo: Trilha -> Eixo -> Módulo -> Tópico
+// ---------------------------------------------------------------------------
+
+model Track {
+  id                   String      @id @default(cuid())
+  userId               String
+  title                String
+  slug                 String
+  description          String?
+  color                String // token de cor da paleta (ex.: "azul-cobalto")
+  status               TrackStatus @default(ATIVA)
+  originType           TrackOrigin @default(GERADA_IA)
+  curriculumTemplateId String?
+
+  currentLevel NivelEstudo @default(FUNDAMENTOS)
+  examDate     DateTime?
+  weeklyHours  Int?
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  archivedAt DateTime?
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  curriculumTemplate CurriculumTemplate? @relation(fields: [curriculumTemplateId], references: [id])
+  axes               Axis[]
+  decks              Deck[]
+  questions          Question[]
+  quizzes            Quiz[]
+  goals              Goal[]
+  calendarEvents     CalendarEvent[]
+  studySessions      StudySession[]
+
+  @@unique([userId, slug])
+  @@map("tracks")
+}
+
+enum TrackStatus {
+  ATIVA
+  ARQUIVADA
+}
+
+enum TrackOrigin {
+  GERADA_IA
+  CURADA
+  MANUAL
+}
+
+enum NivelEstudo {
+  FUNDAMENTOS
+  INTERMEDIARIO
+  AVANCADO
+  ESPECIALIZACAO
+}
+
+model Axis {
+  id          String  @id @default(cuid())
+  trackId     String
+  title       String
+  description String?
+  order       Int
+
+  track   Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  modules Module[]
+
+  @@map("axes")
+}
+
+model Module {
+  id          String  @id @default(cuid())
+  axisId      String
+  title       String
+  description String?
+  order       Int
+
+  cognitiveLevel   NivelCognitivo
+  difficulty       Dificuldade
+  estimatedMinutes Int
+  masteryCriteria  String          @db.Text
+  commonMistakes   String[] // erros e confusões mais comuns
+  exerciseTypes    TipoExercicio[]
+  glossary         Json // [{ term: string, definition: string }]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  axis       Axis                @relation(fields: [axisId], references: [id], onDelete: Cascade)
+  objectives LearningObjective[]
+  topics     Topic[]
+  materials  Material[]
+  questions  Question[]
+
+  prerequisitesOf ModulePrerequisite[] @relation("ModuloDependente")
+  prerequisiteFor ModulePrerequisite[] @relation("ModuloPreRequisito")
+
+  @@map("modules")
+}
+
+enum NivelCognitivo {
+  LEMBRAR
+  ENTENDER
+  APLICAR
+  ANALISAR
+  AVALIAR
+  CRIAR
+}
+
+enum Dificuldade {
+  INTRODUTORIO
+  BASICO
+  INTERMEDIARIO
+  AVANCADO
+  ESPECIALISTA
+}
+
+enum TipoExercicio {
+  PRATICA
+  QUESTAO
+  PROJETO
+  LEITURA
+  FLASHCARD
+}
+
+model ModulePrerequisite {
+  id                   String @id @default(cuid())
+  moduleId             String // módulo que depende do pré-requisito
+  prerequisiteModuleId String // módulo que precisa vir antes
+
+  module       Module @relation("ModuloDependente", fields: [moduleId], references: [id], onDelete: Cascade)
+  prerequisite Module @relation("ModuloPreRequisito", fields: [prerequisiteModuleId], references: [id], onDelete: Cascade)
+
+  @@unique([moduleId, prerequisiteModuleId])
+  @@map("module_prerequisites")
+}
+
+model LearningObjective {
+  id          String @id @default(cuid())
+  moduleId    String
+  description String @db.Text // capacidade verificável, ex.: "consegue explicar..."
+  order       Int
+
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@map("learning_objectives")
+}
+
+model Topic {
+  id               String      @id @default(cuid())
+  moduleId         String
+  parentTopicId    String? // permite subtópicos
+  title            String
+  description      String?
+  order            Int
+  status           TopicStatus @default(NAO_INICIADO)
+  estimatedMinutes Int?
+  masteredAt       DateTime?
+
+  module      Module  @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  parentTopic Topic?  @relation("SubTopicos", fields: [parentTopicId], references: [id], onDelete: Cascade)
+  subtopics   Topic[] @relation("SubTopicos")
+
+  studySessions StudySession[]
+  reviewCards   ReviewCard[]
+  notes         Note[]
+
+  @@map("topics")
+}
+
+enum TopicStatus {
+  NAO_INICIADO
+  ESTUDANDO
+  CONCLUIDO
+  PRECISA_REVISAR
+  DOMINADO
+}
+
+// ---------------------------------------------------------------------------
+// Currículos curados / gerados (motor de conteúdo)
+// ---------------------------------------------------------------------------
+
+model CurriculumTemplate {
+  id           String      @id @default(cuid())
+  slug         String      @unique // assunto normalizado, usado como chave de cache
+  title        String
+  description  String?
+  origin       TrackOrigin @default(CURADA)
+  blueprint    Json // árvore completa: eixos/módulos/tópicos/objetivos/etc.
+  qualityScore Int? // resultado do validador de profundidade
+  version      Int         @default(1)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  tracks Track[]
+
+  @@map("curriculum_templates")
+}
+
+// ---------------------------------------------------------------------------
+// Sessões de estudo
+// ---------------------------------------------------------------------------
+
+model StudySession {
+  id              String        @id @default(cuid())
+  userId          String
+  trackId         String
+  topicId         String?
+  activityType    TipoExercicio
+  startedAt       DateTime
+  endedAt         DateTime?
+  durationSeconds Int?
+  focusRating     Int? // autoavaliação 1-5
+  note            String?       @db.Text
+  pomodoroConfig  Json? // { focusMin, shortBreakMin, longBreakMin, cyclesUntilLongBreak }
+
+  createdAt DateTime @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track Track  @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  topic Topic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@map("study_sessions")
+}
+
+// ---------------------------------------------------------------------------
+// Revisão espaçada (FSRS) e flashcards
+// ---------------------------------------------------------------------------
+
+model ReviewCard {
+  id            String     @id @default(cuid())
+  userId        String
+  topicId       String?
+  flashcardId   String?
+  due           DateTime
+  stability     Float      @default(0)
+  difficulty    Float      @default(0)
+  elapsedDays   Int        @default(0)
+  scheduledDays Int        @default(0)
+  reps          Int        @default(0)
+  lapses        Int        @default(0)
+  state         EstadoFsrs @default(NOVO)
+  lastReviewAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic     Topic?     @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  flashcard Flashcard? @relation(fields: [flashcardId], references: [id], onDelete: Cascade)
+
+  @@map("review_cards")
+}
+
+enum EstadoFsrs {
+  NOVO
+  APRENDENDO
+  REVISAO
+  REAPRENDENDO
+}
+
+model Deck {
+  id       String  @id @default(cuid())
+  trackId  String
+  moduleId String?
+  title    String
+
+  createdAt DateTime @default(now())
+
+  track      Track       @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  flashcards Flashcard[]
+
+  @@map("decks")
+}
+
+model Flashcard {
+  id           String        @id @default(cuid())
+  deckId       String
+  type         TipoFlashcard @default(BASICO)
+  front        String        @db.Text
+  back         String        @db.Text
+  codeLanguage String?
+  imageUrl     String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  deck        Deck         @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  reviewCards ReviewCard[]
+
+  @@map("flashcards")
+}
+
+enum TipoFlashcard {
+  BASICO
+  CLOZE
+  IMAGEM
+  CODIGO
+}
+
+// ---------------------------------------------------------------------------
+// Questões e simulados
+// ---------------------------------------------------------------------------
+
+model Question {
+  id            String      @id @default(cuid())
+  trackId       String
+  moduleId      String?
+  type          TipoQuestao
+  statement     String      @db.Text
+  options       Json? // [{ id, text }] para múltipla escolha / associação
+  correctAnswer Json // string, boolean ou array conforme o tipo
+  explanation   String?     @db.Text
+  difficulty    Dificuldade @default(BASICO)
+
+  createdAt DateTime @default(now())
+
+  track  Track   @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  module Module? @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+
+  attempts      QuestionAttempt[]
+  quizQuestions QuizQuestion[]
+
+  @@map("questions")
+}
+
+enum TipoQuestao {
+  MULTIPLA_ESCOLHA
+  VERDADEIRO_FALSO
+  RESPOSTA_CURTA
+  ASSOCIACAO
+}
+
+model Quiz {
+  id           String    @id @default(cuid())
+  userId       String
+  trackId      String
+  title        String
+  config       Json // { quantidade, tempoMinutos, dificuldade, moduloIds }
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  scorePercent Float?
+
+  createdAt DateTime @default(now())
+
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track     Track          @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id         String @id @default(cuid())
+  quizId     String
+  questionId String
+  order      Int
+
+  quiz     Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([quizId, questionId])
+  @@map("quiz_questions")
+}
+
+model QuestionAttempt {
+  id             String   @id @default(cuid())
+  userId         String
+  questionId     String
+  quizId         String?
+  selectedAnswer Json
+  isCorrect      Boolean
+  answeredAt     DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("question_attempts")
+}
+
+// ---------------------------------------------------------------------------
+// Anotações e materiais
+// ---------------------------------------------------------------------------
+
+model Note {
+  id          String   @id @default(cuid())
+  userId      String
+  topicId     String?
+  title       String
+  contentJson Json // documento do editor rico
+  tags        String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic Topic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@map("notes")
+}
+
+model Material {
+  id          String       @id @default(cuid())
+  moduleId    String
+  type        TipoMaterial
+  url         String
+  title       String
+  description String?
+  driveFileId String? // quando fez backup no Drive
+
+  createdAt DateTime @default(now())
+
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@map("materials")
+}
+
+enum TipoMaterial {
+  PDF
+  IMAGEM
+  LINK
+}
+
+// ---------------------------------------------------------------------------
+// Metas, calendário e jobs
+// ---------------------------------------------------------------------------
+
+model Goal {
+  id            String      @id @default(cuid())
+  userId        String
+  trackId       String?
+  period        PeriodoMeta
+  metric        MetricaMeta
+  targetValue   Float
+  achievedValue Float       @default(0)
+  startDate     DateTime
+  endDate       DateTime
+
+  createdAt DateTime @default(now())
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track Track? @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@map("goals")
+}
+
+enum PeriodoMeta {
+  DIARIA
+  SEMANAL
+  MENSAL
+}
+
+enum MetricaMeta {
+  TEMPO_MINUTOS
+  TOPICOS
+  QUESTOES
+}
+
+model CalendarEvent {
+  id            String              @id @default(cuid())
+  userId        String
+  trackId       String?
+  title         String
+  start         DateTime
+  end           DateTime
+  source        OrigemEvento        @default(PORTAL)
+  googleEventId String?             @unique
+  syncStatus    StatusSincronizacao @default(SINCRONIZADO)
+  lastSyncError String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  track Track? @relation(fields: [trackId], references: [id], onDelete: SetNull)
+
+  @@map("calendar_events")
+}
+
+enum OrigemEvento {
+  PORTAL
+  GOOGLE
+}
+
+enum StatusSincronizacao {
+  SINCRONIZADO
+  PENDENTE
+  ERRO
+}
+
+model ScheduledJob {
+  id        String    @id @default(cuid())
+  type      TipoJob
+  payload   Json
+  status    StatusJob @default(PENDENTE)
+  runAt     DateTime
+  attempts  Int       @default(0)
+  lastError String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("scheduled_jobs")
+}
+
+enum TipoJob {
+  SYNC_CALENDAR
+  ENVIAR_NOTIFICACAO
+  RELATORIO_SEMANAL
+  BACKUP_DRIVE
+}
+
+enum StatusJob {
+  PENDENTE
+  EXECUTANDO
+  CONCLUIDO
+  FALHOU
+}
+
+// ---------------------------------------------------------------------------
+// Crescimento: conquistas e notificações
+// ---------------------------------------------------------------------------
+
+model Achievement {
+  id          String @id @default(cuid())
+  key         String @unique
+  title       String
+  description String
+  iconSvg     String @db.Text
+  criteria    Json // regra de concessão, ex.: { tipo: "streak", valor: 30 }
+
+  users UserAchievement[]
+
+  @@map("achievements")
+}
+
+model UserAchievement {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  earnedAt      DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@map("user_achievements")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      TipoNotificacao
+  channel   CanalNotificacao
+  title     String
+  body      String
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+enum TipoNotificacao {
+  HORA_DE_ESTUDAR
+  REVISAO_PENDENTE
+  META_EM_RISCO
+  RELATORIO_SEMANAL
+}
+
+enum CanalNotificacao {
+  APP
+  EMAIL
+}
+
+model WeeklyReport {
+  id          String   @id @default(cuid())
+  userId      String
+  weekStart   DateTime
+  data        Json // { horasEstudadas, topicosDominados, streak, sugestoes, ... }
+  generatedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, weekStart])
+  @@map("weekly_reports")
+}

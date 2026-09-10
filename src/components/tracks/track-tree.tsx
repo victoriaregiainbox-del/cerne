@@ -1,0 +1,669 @@
+"use client";
+
+import { useState, useTransition, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Plus,
+  Trash2,
+  Pencil,
+  Check,
+  X,
+  Archive,
+  ArchiveRestore,
+  PlayCircle,
+  ChevronDown,
+  ChevronRight,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { SortableList, ItemArrastavel } from "./sortable-list";
+import { TopicStatusSelect, type TopicStatus } from "./topic-status-select";
+import { corDaTrilha } from "./track-badge-color";
+import { StudyTimerDialog } from "./study-timer-dialog";
+import { calcularProgresso } from "@/lib/tracks/progress";
+import type { obterTrilhaCompleta } from "@/lib/tracks/service";
+import {
+  criarEixoAction,
+  atualizarEixoAction,
+  removerEixoAction,
+  reordenarEixosAction,
+  criarModuloAction,
+  atualizarModuloAction,
+  removerModuloAction,
+  reordenarModulosAction,
+  criarTopicoAction,
+  atualizarTopicoAction,
+  removerTopicoAction,
+  reordenarTopicosAction,
+  arquivarTrilhaAction,
+  reativarTrilhaAction,
+  excluirTrilhaAction,
+  atualizarTrilhaAction,
+} from "@/lib/tracks/actions";
+
+type Trilha = Awaited<ReturnType<typeof obterTrilhaCompleta>>;
+type EixoT = Trilha["axes"][number];
+type ModuloT = EixoT["modules"][number];
+type TopicoT = ModuloT["topics"][number];
+
+function TituloEditavel({
+  valor,
+  onSalvar,
+  className,
+  tamanho = "md",
+}: {
+  valor: string;
+  onSalvar: (novoValor: string) => void;
+  className?: string;
+  tamanho?: "md" | "sm";
+}) {
+  const [editando, setEditando] = useState(false);
+  const [rascunho, setRascunho] = useState(valor);
+
+  if (!editando) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setRascunho(valor);
+          setEditando(true);
+        }}
+        className={`group flex items-center gap-1.5 text-left ${className ?? ""}`}
+      >
+        <span className={tamanho === "sm" ? "text-sm" : "font-medium text-fg"}>{valor}</span>
+        <Pencil className="h-3 w-3 text-fg-subtle opacity-0 group-hover:opacity-100" />
+      </button>
+    );
+  }
+
+  function confirmar() {
+    if (rascunho.trim() && rascunho !== valor) onSalvar(rascunho.trim());
+    setEditando(false);
+  }
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <Input
+        autoFocus
+        value={rascunho}
+        onChange={(event) => setRascunho(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") confirmar();
+          if (event.key === "Escape") setEditando(false);
+        }}
+        className={tamanho === "sm" ? "h-7 text-sm" : "h-8"}
+      />
+      <button type="button" onClick={confirmar} className="rounded p-1 text-success hover:bg-success-soft-bg">
+        <Check className="h-4 w-4" />
+      </button>
+      <button
+        type="button"
+        onClick={() => setEditando(false)}
+        className="rounded p-1 text-fg-subtle hover:bg-bg-subtle"
+      >
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+export function TrackTree({ trilha }: { trilha: Trilha }) {
+  const router = useRouter();
+  const [, iniciarTransicao] = useTransition();
+  const [sessaoAberta, setSessaoAberta] = useState<{ moduleId: string; topicId?: string; titulo: string } | null>(
+    null
+  );
+
+  function atualizar() {
+    iniciarTransicao(() => router.refresh());
+  }
+
+  const todosOsTopicos = trilha.axes.flatMap((eixo) =>
+    eixo.modules.flatMap((modulo) => modulo.topics)
+  );
+  const progressoGeral = calcularProgresso(todosOsTopicos);
+  const cor = corDaTrilha(trilha.color);
+
+  async function handleReordenarEixos(novaOrdem: string[]) {
+    await reordenarEixosAction(trilha.id, { ids: novaOrdem });
+    atualizar();
+  }
+
+  async function handleArquivar() {
+    if (trilha.status === "ATIVA") await arquivarTrilhaAction(trilha.id);
+    else await reativarTrilhaAction(trilha.id);
+    atualizar();
+  }
+
+  async function handleExcluir() {
+    if (!window.confirm(`Excluir a trilha "${trilha.title}" para sempre? Isso não pode ser desfeito.`)) return;
+    await excluirTrilhaAction(trilha.id);
+    router.push("/trilhas");
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2.5">
+            <span className={`h-3.5 w-3.5 shrink-0 rounded-full ${cor.bg}`} aria-hidden="true" />
+            <TituloEditavel
+              valor={trilha.title}
+              onSalvar={async (novoTitulo) => {
+                await atualizarTrilhaAction(trilha.id, { titulo: novoTitulo });
+                atualizar();
+              }}
+              className="text-2xl"
+            />
+            {trilha.status === "ARQUIVADA" ? <Badge tom="neutro">Arquivada</Badge> : null}
+          </div>
+          {trilha.description ? <p className="max-w-xl text-sm text-fg-muted">{trilha.description}</p> : null}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button variante="secundaria" tamanho="sm" onClick={handleArquivar}>
+            {trilha.status === "ATIVA" ? (
+              <>
+                <Archive className="h-4 w-4" /> Arquivar
+              </>
+            ) : (
+              <>
+                <ArchiveRestore className="h-4 w-4" /> Reativar
+              </>
+            )}
+          </Button>
+          <Button variante="perigo" tamanho="sm" onClick={handleExcluir}>
+            <Trash2 className="h-4 w-4" /> Excluir
+          </Button>
+        </div>
+      </div>
+
+      <div className="max-w-md space-y-1.5">
+        <Progress valor={progressoGeral} rotulo="Progresso geral da trilha" />
+        <p className="text-xs text-fg-subtle">{progressoGeral}% concluído no geral</p>
+      </div>
+
+      <SortableList ids={trilha.axes.map((e) => e.id)} onReorder={handleReordenarEixos} className="space-y-4">
+        {trilha.axes.map((eixo) => (
+          <ItemArrastavel key={eixo.id} id={eixo.id}>
+            {({ alcaDeArrasto }) => (
+              <AxisSection
+                trilhaId={trilha.id}
+                eixo={eixo}
+                alcaDeArrasto={alcaDeArrasto}
+                onMudou={atualizar}
+                onAbrirSessao={setSessaoAberta}
+              />
+            )}
+          </ItemArrastavel>
+        ))}
+      </SortableList>
+
+      <NovoEixoBotao trilhaId={trilha.id} onCriado={atualizar} />
+
+      {sessaoAberta ? (
+        <StudyTimerDialog
+          trackId={trilha.id}
+          topicId={sessaoAberta.topicId}
+          titulo={sessaoAberta.titulo}
+          onFechar={() => setSessaoAberta(null)}
+          onRegistrada={atualizar}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function NovoEixoBotao({ trilhaId, onCriado }: { trilhaId: string; onCriado: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [titulo, setTitulo] = useState("");
+
+  async function criar() {
+    if (!titulo.trim()) return;
+    await criarEixoAction(trilhaId, { titulo: titulo.trim() });
+    setTitulo("");
+    setAberto(false);
+    onCriado();
+  }
+
+  if (!aberto) {
+    return (
+      <Button variante="secundaria" onClick={() => setAberto(true)}>
+        <Plus className="h-4 w-4" /> Adicionar eixo
+      </Button>
+    );
+  }
+
+  return (
+    <Card className="flex max-w-md items-center gap-2">
+      <Input
+        autoFocus
+        placeholder="Nome do eixo"
+        value={titulo}
+        onChange={(event) => setTitulo(event.target.value)}
+        onKeyDown={(event) => event.key === "Enter" && criar()}
+      />
+      <Button tamanho="sm" onClick={criar}>
+        Adicionar
+      </Button>
+      <Button variante="fantasma" tamanho="sm" onClick={() => setAberto(false)}>
+        Cancelar
+      </Button>
+    </Card>
+  );
+}
+
+function AxisSection({
+  trilhaId,
+  eixo,
+  alcaDeArrasto,
+  onMudou,
+  onAbrirSessao,
+}: {
+  trilhaId: string;
+  eixo: EixoT;
+  alcaDeArrasto: ReactNode;
+  onMudou: () => void;
+  onAbrirSessao: (dados: { moduleId: string; topicId?: string; titulo: string }) => void;
+}) {
+  const [expandido, setExpandido] = useState(true);
+  const progresso = calcularProgresso(eixo.modules.flatMap((m) => m.topics));
+
+  async function handleRemover() {
+    if (!window.confirm(`Remover o eixo "${eixo.title}" e tudo dentro dele?`)) return;
+    await removerEixoAction(trilhaId, eixo.id);
+    onMudou();
+  }
+
+  async function handleReordenarModulos(novaOrdem: string[]) {
+    await reordenarModulosAction(trilhaId, eixo.id, { ids: novaOrdem });
+    onMudou();
+  }
+
+  return (
+    <Card>
+      <div className="flex items-center gap-2">
+        {alcaDeArrasto}
+        <button type="button" onClick={() => setExpandido((v) => !v)} className="text-fg-muted">
+          {expandido ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        </button>
+        <div className="flex-1">
+          <TituloEditavel
+            valor={eixo.title}
+            onSalvar={async (novoTitulo) => {
+              await atualizarEixoAction(trilhaId, eixo.id, { titulo: novoTitulo });
+              onMudou();
+            }}
+          />
+        </div>
+        <span className="text-xs text-fg-subtle">{progresso}%</span>
+        <button
+          type="button"
+          onClick={handleRemover}
+          className="rounded p-1 text-fg-subtle hover:bg-danger-soft-bg hover:text-danger"
+          aria-label={`Remover eixo ${eixo.title}`}
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {expandido ? (
+        <div className="ml-8 mt-3 space-y-3 border-l border-border pl-4">
+          <SortableList
+            ids={eixo.modules.map((m) => m.id)}
+            onReorder={handleReordenarModulos}
+            className="space-y-3"
+          >
+            {eixo.modules.map((modulo) => (
+              <ItemArrastavel key={modulo.id} id={modulo.id}>
+                {({ alcaDeArrasto: alcaModulo }) => (
+                  <ModuleCard
+                    trilhaId={trilhaId}
+                    modulo={modulo}
+                    alcaDeArrasto={alcaModulo}
+                    onMudou={onMudou}
+                    onAbrirSessao={onAbrirSessao}
+                  />
+                )}
+              </ItemArrastavel>
+            ))}
+          </SortableList>
+
+          <NovoModuloBotao trilhaId={trilhaId} axisId={eixo.id} onCriado={onMudou} />
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function NovoModuloBotao({
+  trilhaId,
+  axisId,
+  onCriado,
+}: {
+  trilhaId: string;
+  axisId: string;
+  onCriado: () => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const [titulo, setTitulo] = useState("");
+
+  async function criar() {
+    if (!titulo.trim()) return;
+    await criarModuloAction(trilhaId, axisId, { titulo: titulo.trim() });
+    setTitulo("");
+    setAberto(false);
+    onCriado();
+  }
+
+  if (!aberto) {
+    return (
+      <Button variante="fantasma" tamanho="sm" onClick={() => setAberto(true)}>
+        <Plus className="h-4 w-4" /> Adicionar módulo
+      </Button>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <Input
+        autoFocus
+        placeholder="Nome do módulo"
+        value={titulo}
+        onChange={(event) => setTitulo(event.target.value)}
+        onKeyDown={(event) => event.key === "Enter" && criar()}
+        className="h-8 text-sm"
+      />
+      <Button tamanho="sm" onClick={criar}>
+        Adicionar
+      </Button>
+      <Button variante="fantasma" tamanho="sm" onClick={() => setAberto(false)}>
+        Cancelar
+      </Button>
+    </div>
+  );
+}
+
+function ModuleCard({
+  trilhaId,
+  modulo,
+  alcaDeArrasto,
+  onMudou,
+  onAbrirSessao,
+}: {
+  trilhaId: string;
+  modulo: ModuloT;
+  alcaDeArrasto: ReactNode;
+  onMudou: () => void;
+  onAbrirSessao: (dados: { moduleId: string; topicId?: string; titulo: string }) => void;
+}) {
+  const [expandido, setExpandido] = useState(false);
+  const progresso = calcularProgresso(modulo.topics);
+
+  async function handleRemover() {
+    if (!window.confirm(`Remover o módulo "${modulo.title}" e tudo dentro dele?`)) return;
+    await removerModuloAction(trilhaId, modulo.id);
+    onMudou();
+  }
+
+  async function handleReordenarTopicos(novaOrdem: string[]) {
+    await reordenarTopicosAction(trilhaId, modulo.id, { ids: novaOrdem });
+    onMudou();
+  }
+
+  return (
+    <div className="rounded-lg border border-border bg-bg-subtle p-3">
+      <div className="flex items-center gap-2">
+        {alcaDeArrasto}
+        <button type="button" onClick={() => setExpandido((v) => !v)} className="text-fg-muted">
+          {expandido ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        </button>
+        <div className="flex-1">
+          <TituloEditavel
+            valor={modulo.title}
+            tamanho="sm"
+            onSalvar={async (novoTitulo) => {
+              await atualizarModuloAction(trilhaId, modulo.id, { titulo: novoTitulo });
+              onMudou();
+            }}
+          />
+        </div>
+        <span className="text-xs text-fg-subtle">{progresso}%</span>
+        <Button
+          variante="fantasma"
+          tamanho="sm"
+          onClick={() => onAbrirSessao({ moduleId: modulo.id, titulo: modulo.title })}
+        >
+          <PlayCircle className="h-4 w-4" /> Estudar
+        </Button>
+        <button
+          type="button"
+          onClick={handleRemover}
+          className="rounded p-1 text-fg-subtle hover:bg-danger-soft-bg hover:text-danger"
+          aria-label={`Remover módulo ${modulo.title}`}
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {expandido ? (
+        <div className="ml-8 mt-3 space-y-3 border-l border-border pl-4">
+          {modulo.description ? <p className="text-sm text-fg-muted">{modulo.description}</p> : null}
+
+          <DetalhesModulo modulo={modulo} />
+
+          <SortableList
+            ids={modulo.topics.map((t) => t.id)}
+            onReorder={handleReordenarTopicos}
+            className="space-y-1.5"
+          >
+            {modulo.topics.map((topico) => (
+              <ItemArrastavel key={topico.id} id={topico.id}>
+                {({ alcaDeArrasto: alcaTopico }) => (
+                  <TopicRow
+                    trilhaId={trilhaId}
+                    moduleId={modulo.id}
+                    topico={topico}
+                    alcaDeArrasto={alcaTopico}
+                    onMudou={onMudou}
+                    onAbrirSessao={onAbrirSessao}
+                  />
+                )}
+              </ItemArrastavel>
+            ))}
+          </SortableList>
+
+          <NovoTopicoBotao trilhaId={trilhaId} moduleId={modulo.id} onCriado={onMudou} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function DetalhesModulo({ modulo }: { modulo: ModuloT }) {
+  const [aberto, setAberto] = useState(false);
+
+  if (!aberto) {
+    return (
+      <button type="button" onClick={() => setAberto(true)} className="text-xs font-medium text-fg-muted hover:text-fg hover:underline">
+        Ver objetivos, critério de domínio e glossário
+      </button>
+    );
+  }
+
+  const glossario = Array.isArray(modulo.glossary)
+    ? (modulo.glossary as { termo: string; definicao: string }[])
+    : [];
+
+  return (
+    <div className="space-y-3 rounded-lg border border-border bg-surface p-3 text-sm">
+      {modulo.objectives.length > 0 ? (
+        <div>
+          <p className="font-medium text-fg">Objetivos de aprendizagem</p>
+          <ul className="mt-1 list-inside list-disc space-y-0.5 text-fg-muted">
+            {modulo.objectives.map((objetivo) => (
+              <li key={objetivo.id}>{objetivo.description}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {modulo.masteryCriteria ? (
+        <div>
+          <p className="font-medium text-fg">Critério de domínio</p>
+          <p className="text-fg-muted">{modulo.masteryCriteria}</p>
+        </div>
+      ) : null}
+
+      {modulo.commonMistakes.length > 0 ? (
+        <div>
+          <p className="font-medium text-fg">Erros comuns</p>
+          <ul className="mt-1 list-inside list-disc space-y-0.5 text-fg-muted">
+            {modulo.commonMistakes.map((erro, indice) => (
+              <li key={indice}>{erro}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {glossario.length > 0 ? (
+        <div>
+          <p className="font-medium text-fg">Glossário</p>
+          <dl className="mt-1 space-y-1">
+            {glossario.map((item) => (
+              <div key={item.termo}>
+                <dt className="inline font-medium text-fg">{item.termo}: </dt>
+                <dd className="inline text-fg-muted">{item.definicao}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+
+      <button type="button" onClick={() => setAberto(false)} className="text-xs font-medium text-fg-muted hover:underline">
+        Recolher
+      </button>
+    </div>
+  );
+}
+
+function NovoTopicoBotao({
+  trilhaId,
+  moduleId,
+  onCriado,
+}: {
+  trilhaId: string;
+  moduleId: string;
+  onCriado: () => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const [titulo, setTitulo] = useState("");
+
+  async function criar() {
+    if (!titulo.trim()) return;
+    await criarTopicoAction(trilhaId, moduleId, { titulo: titulo.trim() });
+    setTitulo("");
+    setAberto(false);
+    onCriado();
+  }
+
+  if (!aberto) {
+    return (
+      <Button variante="fantasma" tamanho="sm" onClick={() => setAberto(true)}>
+        <Plus className="h-4 w-4" /> Adicionar tópico
+      </Button>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-2">
+      <Input
+        autoFocus
+        placeholder="Nome do tópico"
+        value={titulo}
+        onChange={(event) => setTitulo(event.target.value)}
+        onKeyDown={(event) => event.key === "Enter" && criar()}
+        className="h-8 text-sm"
+      />
+      <Button tamanho="sm" onClick={criar}>
+        Adicionar
+      </Button>
+      <Button variante="fantasma" tamanho="sm" onClick={() => setAberto(false)}>
+        Cancelar
+      </Button>
+    </div>
+  );
+}
+
+function TopicRow({
+  trilhaId,
+  moduleId,
+  topico,
+  alcaDeArrasto,
+  onMudou,
+  onAbrirSessao,
+}: {
+  trilhaId: string;
+  moduleId: string;
+  topico: TopicoT;
+  alcaDeArrasto: ReactNode;
+  onMudou: () => void;
+  onAbrirSessao: (dados: { moduleId: string; topicId?: string; titulo: string }) => void;
+}) {
+  async function handleStatus(novoStatus: TopicStatus) {
+    await atualizarTopicoAction(trilhaId, topico.id, { status: novoStatus });
+    onMudou();
+  }
+
+  async function handleRemover() {
+    await removerTopicoAction(trilhaId, topico.id);
+    onMudou();
+  }
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-2 rounded-md py-1 hover:bg-surface">
+        {alcaDeArrasto}
+        <span className="flex-1 text-sm text-fg">{topico.title}</span>
+        <button
+          type="button"
+          onClick={() => onAbrirSessao({ moduleId, topicId: topico.id, titulo: topico.title })}
+          className="rounded p-1 text-fg-subtle hover:bg-bg-subtle hover:text-fg"
+          aria-label={`Estudar ${topico.title}`}
+        >
+          <PlayCircle className="h-4 w-4" />
+        </button>
+        <TopicStatusSelect value={topico.status as TopicStatus} onChange={handleStatus} />
+        <button
+          type="button"
+          onClick={handleRemover}
+          className="rounded p-1 text-fg-subtle hover:bg-danger-soft-bg hover:text-danger"
+          aria-label={`Remover tópico ${topico.title}`}
+        >
+          <Trash2 className="h-4 w-4" />
+        </button>
+      </div>
+
+      {topico.subtopics?.length ? (
+        <ul className="ml-6 space-y-1 border-l border-border pl-3">
+          {topico.subtopics.map((sub) => (
+            <li key={sub.id} className="flex items-center gap-2 py-0.5">
+              <span className="flex-1 text-sm text-fg-muted">{sub.title}</span>
+              <TopicStatusSelect
+                value={sub.status as TopicStatus}
+                onChange={async (novoStatus) => {
+                  await atualizarTopicoAction(trilhaId, sub.id, { status: novoStatus });
+                  onMudou();
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}

@@ -3,6 +3,10 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
 import { AuthSessionProvider } from "@/components/providers/session-provider";
+import { ThemeProvider } from "@/components/providers/theme-provider";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { SiteHeader } from "@/components/layout/site-header";
+import { THEME_INIT_SCRIPT } from "@/lib/design/theme-script";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -24,9 +28,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="pt-BR"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col">
-        <AuthSessionProvider>{children}</AuthSessionProvider>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-bg text-fg">
+        <AuthSessionProvider>
+          <ThemeProvider>
+            <TooltipProvider>
+              <SiteHeader />
+              {children}
+            </TooltipProvider>
+          </ThemeProvider>
+        </AuthSessionProvider>
       </body>
     </html>
   );

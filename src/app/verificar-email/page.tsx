@@ -2,6 +2,11 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { Loader2, CheckCircle2, ShieldAlert } from "lucide-react";
+
+import { Card } from "@/components/ui/card";
+import { EmptyState } from "@/components/ui/empty-state";
+import { buttonClasses } from "@/components/ui/button";
 
 function VerificarEmailConteudo() {
   const searchParams = useSearchParams();
@@ -26,45 +31,40 @@ function VerificarEmailConteudo() {
   }, [camposValidos, token, email]);
 
   return (
-    <div className="w-full max-w-sm space-y-3 text-center">
+    <Card className="w-full max-w-sm">
       {estado === "verificando" && (
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">
-          Confirmando seu e-mail...
-        </p>
+        <EmptyState
+          icone={<Loader2 className="animate-spin" />}
+          titulo="Confirmando seu e-mail"
+          descricao="Isso leva só um instante."
+        />
       )}
       {estado === "sucesso" && (
-        <>
-          <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
-            E-mail confirmado
-          </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            Sua conta está pronta. Você já pode entrar.
-          </p>
-          <a
-            href="/entrar"
-            className="inline-block rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-zinc-50 dark:text-zinc-900"
-          >
-            Entrar no Cerne
-          </a>
-        </>
+        <EmptyState
+          icone={<CheckCircle2 />}
+          titulo="E-mail confirmado"
+          descricao="Sua conta está pronta. Você já pode entrar."
+          acao={
+            <a href="/entrar" className={buttonClasses("primaria", "sm")}>
+              Entrar no Cerne
+            </a>
+          }
+        />
       )}
       {estado === "erro" && (
-        <>
-          <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
-            Não foi possível confirmar
-          </h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            Este link pode ter expirado. Peça um novo link fazendo login novamente.
-          </p>
-        </>
+        <EmptyState
+          icone={<ShieldAlert />}
+          titulo="Não foi possível confirmar"
+          descricao="Este link pode ter expirado. Peça um novo link fazendo login novamente."
+        />
       )}
-    </div>
+    </Card>
   );
 }
 
 export default function VerificarEmailPage() {
   return (
-    <main className="flex flex-1 items-center justify-center bg-zinc-50 px-4 py-16 dark:bg-black">
+    <main className="flex flex-1 items-center justify-center bg-bg-subtle px-4 py-16">
       <Suspense>
         <VerificarEmailConteudo />
       </Suspense>

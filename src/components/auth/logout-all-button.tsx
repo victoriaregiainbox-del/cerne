@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { signOut } from "next-auth/react";
 
+import { Button } from "@/components/ui/button";
+
 export function LogoutAllButton() {
   const [enviando, setEnviando] = useState(false);
 
@@ -13,13 +15,8 @@ export function LogoutAllButton() {
   }
 
   return (
-    <button
-      type="button"
-      onClick={handleClick}
-      disabled={enviando}
-      className="text-sm font-medium text-red-600 hover:underline disabled:opacity-60 dark:text-red-400"
-    >
-      {enviando ? "Encerrando sessões..." : "Sair de todos os dispositivos"}
-    </button>
+    <Button variante="perigo" tamanho="sm" onClick={handleClick} disabled={enviando}>
+      {enviando ? "Encerrando..." : "Sair de todos os dispositivos"}
+    </Button>
   );
 }

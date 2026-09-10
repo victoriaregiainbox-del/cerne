@@ -18,6 +18,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (user) {
         token.id = user.id;
         token.sessionVersion = (user as { sessionVersion?: number }).sessionVersion ?? 0;
+        token.theme = (user as { theme?: string }).theme ?? "SISTEMA";
         token.sessionVersionCheckedAt = Date.now();
         return token;
       }
@@ -32,11 +33,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       if (precisaRevalidar && token.id) {
         const usuarioAtual = await prisma.user.findUnique({
           where: { id: token.id as string },
-          select: { sessionVersion: true },
+          select: { sessionVersion: true, theme: true },
         });
 
         if (!usuarioAtual || usuarioAtual.sessionVersion !== token.sessionVersion) {
           token.sessaoRevogada = true;
+        } else {
+          token.theme = usuarioAtual.theme;
         }
         token.sessionVersionCheckedAt = Date.now();
       }
@@ -49,6 +52,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       if (session.user && token.id) {
         session.user.id = token.id as string;
+        session.user.theme = (token.theme as string) ?? "SISTEMA";
       }
       return session;
     },
@@ -78,6 +82,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           email: user.email,
           image: user.image,
           sessionVersion: user.sessionVersion,
+          theme: user.theme,
         };
       },
     }),

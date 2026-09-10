@@ -1,26 +1,197 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* O tema do Cerne é controlado por um atributo (data-theme), não pelo
+ * prefers-color-scheme do sistema — então a variante "dark:" do Tailwind
+ * precisa ser redefinida para seguir esse atributo. Sem isso, qualquer
+ * classe "dark:" (como as da paleta de trilhas) ignoraria a escolha da
+ * pessoa e seguiria só o sistema operacional. */
+@custom-variant dark (&:where([data-theme="escuro"], [data-theme="escuro"] *));
+
+/* ---------------------------------------------------------------------
+ * Tokens do Cerne
+ *
+ * Toda cor, raio, sombra e duração de animação usada no app sai daqui.
+ * O tema escuro não é o claro invertido: os dois foram calibrados à mão
+ * (contraste mínimo AA checado par a par) e nenhum dos dois nasce do
+ * outro por fórmula. Ver DECISOES.md para o raciocínio completo da
+ * paleta e das checagens de contraste.
+ * --------------------------------------------------------------------- */
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-bg: var(--bg);
+  --color-bg-subtle: var(--bg-subtle);
+  --color-surface: var(--surface);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
+  --color-primary-soft-bg: var(--primary-soft-bg);
+  --color-primary-soft-fg: var(--primary-soft-fg);
+
+  --color-success: var(--success);
+  --color-success-fg: var(--success-fg);
+  --color-success-soft-bg: var(--success-soft-bg);
+  --color-success-soft-fg: var(--success-soft-fg);
+
+  --color-warning: var(--warning);
+  --color-warning-fg: var(--warning-fg);
+  --color-warning-soft-bg: var(--warning-soft-bg);
+  --color-warning-soft-fg: var(--warning-soft-fg);
+
+  --color-danger: var(--danger);
+  --color-danger-fg: var(--danger-fg);
+  --color-danger-soft-bg: var(--danger-soft-bg);
+  --color-danger-soft-fg: var(--danger-soft-fg);
+
+  --color-info: var(--info);
+  --color-info-fg: var(--info-fg);
+  --color-info-soft-bg: var(--info-soft-bg);
+  --color-info-soft-fg: var(--info-soft-fg);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+
+  --shadow-sm: var(--elev-sm);
+  --shadow-md: var(--elev-md);
+
+  --animate-duration-fast: 120ms;
+  --animate-duration-base: 200ms;
+  --animate-duration-slow: 320ms;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
+
+  --bg: #fafaf9;
+  --bg-subtle: #f5f5f4;
+  --surface: #ffffff;
+  --surface-hover: #f5f5f4;
+  --border: #e7e5e4;
+  --border-strong: #d6d3d1;
+  --fg: #1c1917;
+  --fg-muted: #57534e;
+  --fg-subtle: #78716c;
+
+  --primary: #c2410c;
+  --primary-hover: #9a3412;
+  --primary-fg: #ffffff;
+  --primary-soft-bg: #ffedd5;
+  --primary-soft-fg: #9a3412;
+
+  --success: #047857;
+  --success-fg: #ffffff;
+  --success-soft-bg: #d1fae5;
+  --success-soft-fg: #065f46;
+
+  --warning: #b45309;
+  --warning-fg: #ffffff;
+  --warning-soft-bg: #fef3c7;
+  --warning-soft-fg: #92400e;
+
+  --danger: #b91c1c;
+  --danger-fg: #ffffff;
+  --danger-soft-bg: #fee2e2;
+  --danger-soft-fg: #991b1b;
+
+  --info: #0369a1;
+  --info-fg: #ffffff;
+  --info-soft-bg: #e0f2fe;
+  --info-soft-fg: #075985;
+
+  --elev-sm: 0 1px 2px rgb(28 25 23 / 0.06), 0 1px 1px rgb(28 25 23 / 0.04);
+  --elev-md: 0 6px 20px rgb(28 25 23 / 0.10), 0 2px 6px rgb(28 25 23 / 0.06);
+}
+
+:root[data-theme="escuro"] {
+  color-scheme: dark;
+
+  --bg: #16140f;
+  --bg-subtle: #1c1a14;
+  --surface: #201d17;
+  --surface-hover: #28241a;
+  --border: #38332a;
+  --border-strong: #4a4436;
+  --fg: #f3f1ea;
+  --fg-muted: #b8b2a5;
+  --fg-subtle: #8a8478;
+
+  --primary: #fb923c;
+  --primary-hover: #fdba74;
+  --primary-fg: #1c1917;
+  --primary-soft-bg: #431407;
+  --primary-soft-fg: #fdba74;
+
+  --success: #34d399;
+  --success-fg: #052e21;
+  --success-soft-bg: #022c22;
+  --success-soft-fg: #6ee7b7;
+
+  --warning: #fbbf24;
+  --warning-fg: #1c1917;
+  --warning-soft-bg: #451a03;
+  --warning-soft-fg: #fcd34d;
+
+  --danger: #f87171;
+  --danger-fg: #1c1917;
+  --danger-soft-bg: #450a0a;
+  --danger-soft-fg: #fca5a5;
+
+  --info: #38bdf8;
+  --info-fg: #052e21;
+  --info-soft-bg: #082f49;
+  --info-soft-fg: #7dd3fc;
+
+  --elev-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --elev-md: 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+html {
+  color-scheme: light;
+}
+
+html[data-theme="escuro"] {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+::selection {
+  background: var(--color-primary-soft-bg);
+  color: var(--color-primary-soft-fg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

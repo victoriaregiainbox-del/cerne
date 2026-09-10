@@ -98,6 +98,27 @@ Constitucional e Marketing Digital), para o portal nunca começar vazio.
 Quando o site for publicado (fase final do projeto), você repete esses
 passos trocando `localhost:3000` pelo endereço real do site.
 
+## Como ativar o Google Calendar (opcional)
+
+O login com Google já funciona com as credenciais acima. Para também
+sincronizar o calendário de estudos, é preciso ativar uma API extra no
+mesmo projeto do Google Cloud:
+
+1. No [console.cloud.google.com](https://console.cloud.google.com), com o
+   projeto "Cerne" selecionado, vá em "APIs e serviços" > "Biblioteca".
+2. Procure por "Google Calendar API" e clique em "Ativar".
+3. (Só se você quiser testar o backup no Drive também) procure por
+   "Google Drive API" e ative do mesmo jeito.
+4. Nenhuma credencial nova precisa ser criada — o Cerne usa o mesmo
+   `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` de cima, só pede permissões a
+   mais na hora de conectar (você vê e aceita essas permissões na tela do
+   próprio Google quando clicar em "Conectar conta do Google" dentro do
+   Cerne, em Configurações).
+5. Enquanto a "Tela de consentimento OAuth" do seu projeto estiver em modo
+   de teste (o padrão), só contas de e-mail que você adicionar como
+   "usuário de teste" conseguem conectar — adicione a sua em "Tela de
+   consentimento OAuth" > "Usuários de teste".
+
 ## Comandos úteis
 
 ```bash

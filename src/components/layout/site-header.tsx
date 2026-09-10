@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
+import { Settings } from "lucide-react";
 
 import { CerneLogo } from "@/components/icons/cerne-logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -30,19 +31,34 @@ export function SiteHeader() {
               <Link href="/revisao" className="text-sm font-medium text-fg-muted hover:text-fg">
                 Revisão
               </Link>
+              <Link href="/calendario" className="text-sm font-medium text-fg-muted hover:text-fg">
+                Calendário
+              </Link>
+              <Link href="/metas" className="text-sm font-medium text-fg-muted hover:text-fg">
+                Metas
+              </Link>
             </>
           ) : null}
 
           <ThemeToggle />
 
           {status === "authenticated" ? (
-            <Button
-              variante="fantasma"
-              tamanho="sm"
-              onClick={() => signOut({ callbackUrl: "/entrar" })}
-            >
-              Sair
-            </Button>
+            <>
+              <Link
+                href="/configuracoes"
+                className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg"
+                aria-label="Configurações"
+              >
+                <Settings className="h-4 w-4" />
+              </Link>
+              <Button
+                variante="fantasma"
+                tamanho="sm"
+                onClick={() => signOut({ callbackUrl: "/entrar" })}
+              >
+                Sair
+              </Button>
+            </>
           ) : status === "unauthenticated" ? (
             <div className="flex items-center gap-2">
               <Link

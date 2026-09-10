@@ -372,6 +372,8 @@ export async function atualizarTopico(
     await garantirCartaoDeTopico(userId, topicId);
   }
 
+  const concluiuAgora = dados.status === "CONCLUIDO" || dados.status === "DOMINADO";
+
   return prisma.topic.update({
     where: { id: topicId },
     data: {
@@ -380,6 +382,10 @@ export async function atualizarTopico(
       estimatedMinutes: dados.cargaHorariaMinutos,
       status: dados.status,
       masteredAt: dados.status === "DOMINADO" ? new Date() : dados.status ? null : undefined,
+      // Registrado à parte de masteredAt (que é só para DOMINADO) porque as
+      // metas de "tópicos por período" (src/lib/planning) precisam saber
+      // quando um tópico virou CONCLUIDO também, não só DOMINADO.
+      completedAt: concluiuAgora ? new Date() : dados.status ? null : undefined,
     },
   });
 }

@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Layers,
   HelpCircle,
+  CalendarDays,
 } from "lucide-react";
 
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -173,6 +174,9 @@ export function TrackTree({ trilha }: { trilha: Trilha }) {
           </Link>
           <Link href={`/trilhas/${trilha.id}/questoes`} className={buttonClasses("secundaria", "sm")}>
             <HelpCircle className="h-4 w-4" /> Questões
+          </Link>
+          <Link href={`/calendario?trilha=${trilha.id}`} className={buttonClasses("secundaria", "sm")}>
+            <CalendarDays className="h-4 w-4" /> Cronograma
           </Link>
           <Button variante="secundaria" tamanho="sm" onClick={handleArquivar}>
             {trilha.status === "ATIVA" ? (

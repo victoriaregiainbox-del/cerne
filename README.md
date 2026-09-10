@@ -69,6 +69,16 @@ npm run dev
 
 Abra [http://localhost:3000](http://localhost:3000) no navegador.
 
+### 7. Popule os currículos prontos (opcional, mas recomendado)
+
+```bash
+npx prisma db seed
+```
+
+Isso coloca no banco os currículos completos já revisados (Programação
+com Python, concurso do Banco do Brasil, Inglês, Enfermagem, Direito
+Constitucional e Marketing Digital), para o portal nunca começar vazio.
+
 ## Como criar as credenciais do login com Google
 
 1. Acesse [console.cloud.google.com](https://console.cloud.google.com) e
@@ -94,5 +104,7 @@ passos trocando `localhost:3000` pelo endereço real do site.
 npm run dev        # ambiente de desenvolvimento
 npm run build      # build de produção
 npm run lint       # checagem de qualidade do código
+npm test           # testes automatizados (validador de profundidade, gerador, etc.)
 npx prisma studio  # interface visual para ver os dados do banco
+npx prisma db seed # recarrega os currículos prontos no banco
 ```

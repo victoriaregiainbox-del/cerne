@@ -225,6 +225,7 @@ model Module {
   topics     Topic[]
   materials  Material[]
   questions  Question[]
+  decks      Deck[]
 
   prerequisitesOf ModulePrerequisite[] @relation("ModuloDependente")
   prerequisiteFor ModulePrerequisite[] @relation("ModuloPreRequisito")
@@ -371,6 +372,7 @@ model ReviewCard {
   difficulty    Float      @default(0)
   elapsedDays   Int        @default(0)
   scheduledDays Int        @default(0)
+  learningSteps Int        @default(0) // passo atual dentro de aprendendo/reaprendendo (exigido pelo FSRS)
   reps          Int        @default(0)
   lapses        Int        @default(0)
   state         EstadoFsrs @default(NOVO)
@@ -402,6 +404,7 @@ model Deck {
   createdAt DateTime @default(now())
 
   track      Track       @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  module     Module?     @relation(fields: [moduleId], references: [id], onDelete: SetNull)
   flashcards Flashcard[]
 
   @@map("decks")

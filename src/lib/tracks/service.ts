@@ -2,6 +2,7 @@ import type { Dificuldade, NivelCognitivo, TipoExercicio } from "@prisma/client"
 
 import { prisma } from "@/lib/prisma";
 import { calcularProgresso } from "@/lib/tracks/progress";
+import { garantirCartaoDeTopico } from "@/lib/srs/service";
 
 class ErroPermissao extends Error {
   constructor(mensagem = "Você não tem acesso a este recurso.") {
@@ -363,6 +364,13 @@ export async function atualizarTopico(
   }
 ) {
   await garantirDonaDoTopico(userId, topicId);
+
+  if (dados.status === "CONCLUIDO" || dados.status === "DOMINADO") {
+    // Um tópico só entra na rotina de revisão espaçada quando a pessoa
+    // sinaliza que já aprendeu (concluiu ou dominou) — não faz sentido
+    // agendar revisão de algo que ela nem começou a estudar.
+    await garantirCartaoDeTopico(userId, topicId);
+  }
 
   return prisma.topic.update({
     where: { id: topicId },

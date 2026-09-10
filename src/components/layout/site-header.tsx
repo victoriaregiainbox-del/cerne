@@ -23,9 +23,14 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-3">
           {status === "authenticated" ? (
-            <Link href="/trilhas" className="text-sm font-medium text-fg-muted hover:text-fg">
-              Trilhas
-            </Link>
+            <>
+              <Link href="/trilhas" className="text-sm font-medium text-fg-muted hover:text-fg">
+                Trilhas
+              </Link>
+              <Link href="/revisao" className="text-sm font-medium text-fg-muted hover:text-fg">
+                Revisão
+              </Link>
+            </>
           ) : null}
 
           <ThemeToggle />

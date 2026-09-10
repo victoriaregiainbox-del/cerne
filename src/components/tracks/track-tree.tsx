@@ -2,6 +2,7 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Plus,
   Trash2,
@@ -13,9 +14,11 @@ import {
   PlayCircle,
   ChevronDown,
   ChevronRight,
+  Layers,
+  HelpCircle,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -165,6 +168,12 @@ export function TrackTree({ trilha }: { trilha: Trilha }) {
         </div>
 
         <div className="flex items-center gap-2">
+          <Link href={`/trilhas/${trilha.id}/flashcards`} className={buttonClasses("secundaria", "sm")}>
+            <Layers className="h-4 w-4" /> Flashcards
+          </Link>
+          <Link href={`/trilhas/${trilha.id}/questoes`} className={buttonClasses("secundaria", "sm")}>
+            <HelpCircle className="h-4 w-4" /> Questões
+          </Link>
           <Button variante="secundaria" tamanho="sm" onClick={handleArquivar}>
             {trilha.status === "ATIVA" ? (
               <>

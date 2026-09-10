@@ -1,0 +1,104 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { auth } from "@/lib/auth/auth";
+import * as service from "@/lib/quizzes/service";
+import {
+  criarQuestaoSchema,
+  filtrosQuestoesSchema,
+  configSimuladoSchema,
+  registrarRespostaSchema,
+  gerarQuestoesIaSchema,
+} from "@/lib/validation/quizzes";
+
+async function exigirUsuario() {
+  const session = await auth();
+  if (!session?.user?.id) throw new Error("Você precisa estar logada para fazer isso.");
+  return session.user.id;
+}
+
+export async function listarQuestoesAction(trackId: string, filtros?: unknown) {
+  const userId = await exigirUsuario();
+  const dados = filtros ? filtrosQuestoesSchema.parse(filtros) : undefined;
+  return service.listarQuestoesDaTrilha(userId, trackId, dados);
+}
+
+export async function criarQuestaoAction(trackId: string, input: unknown) {
+  const userId = await exigirUsuario();
+  const dados = criarQuestaoSchema.parse(input);
+  const questao = await service.criarQuestao(userId, trackId, dados);
+  revalidatePath(`/trilhas/${trackId}/questoes`);
+  return questao;
+}
+
+export async function atualizarQuestaoAction(trackId: string, questionId: string, input: unknown) {
+  const userId = await exigirUsuario();
+  const dados = criarQuestaoSchema.parse(input);
+  const questao = await service.atualizarQuestao(userId, questionId, dados);
+  revalidatePath(`/trilhas/${trackId}/questoes`);
+  return questao;
+}
+
+export async function removerQuestaoAction(trackId: string, questionId: string) {
+  const userId = await exigirUsuario();
+  await service.removerQuestao(userId, questionId);
+  revalidatePath(`/trilhas/${trackId}/questoes`);
+}
+
+export async function gerarQuestoesComIAAction(trackId: string, input: unknown) {
+  const userId = await exigirUsuario();
+  const { moduleId } = gerarQuestoesIaSchema.parse(input);
+  const questoes = await service.gerarQuestoesParaModulo(userId, trackId, moduleId);
+  revalidatePath(`/trilhas/${trackId}/questoes`);
+  return questoes;
+}
+
+export async function listarSimuladosAction(trackId: string) {
+  const userId = await exigirUsuario();
+  return service.listarSimuladosDaTrilha(userId, trackId);
+}
+
+export async function criarSimuladoAction(trackId: string, input: unknown) {
+  const userId = await exigirUsuario();
+  const dados = configSimuladoSchema.parse(input);
+  const quiz = await service.criarSimulado(userId, trackId, dados);
+  revalidatePath(`/trilhas/${trackId}/simulados`);
+  return quiz;
+}
+
+export async function obterSimuladoAction(quizId: string) {
+  const userId = await exigirUsuario();
+  return service.obterSimulado(userId, quizId);
+}
+
+export async function registrarRespostaAction(quizId: string, input: unknown) {
+  const userId = await exigirUsuario();
+  const { questionId, resposta } = registrarRespostaSchema.parse(input);
+  return service.registrarResposta(userId, quizId, questionId, resposta);
+}
+
+export async function finalizarSimuladoAction(quizId: string) {
+  const userId = await exigirUsuario();
+  const quiz = await service.finalizarSimulado(userId, quizId);
+  revalidatePath(`/simulados/${quizId}`);
+  revalidatePath(`/trilhas/${quiz.trackId}/simulados`);
+  return quiz;
+}
+
+export async function obterTaxaAcertoPorModuloAction(trackId: string) {
+  const userId = await exigirUsuario();
+  return service.obterTaxaAcertoPorModulo(userId, trackId);
+}
+
+export async function obterCadernoDeErrosAction(trackId: string) {
+  const userId = await exigirUsuario();
+  return service.obterCadernoDeErros(userId, trackId);
+}
+
+export async function refazerCadernoDeErrosAction(trackId: string) {
+  const userId = await exigirUsuario();
+  const quiz = await service.refazerCadernoDeErros(userId, trackId);
+  revalidatePath(`/trilhas/${trackId}/simulados`);
+  return quiz;
+}

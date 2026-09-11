@@ -12,8 +12,10 @@ import {
   criarEventoManualSchema,
   criarMetaSchema,
   gerarCronogramaSchema,
+  listarEventosPeriodoSchema,
   marcarEventoConcluidoSchema,
   moverEventoSchema,
+  removerEventosPorPeriodoSchema,
   replanejarSchema,
 } from "@/lib/validation/planning";
 
@@ -110,6 +112,36 @@ export async function removerEventoAction(eventId: string) {
   const userId = await exigirUsuario();
   await service.removerEvento(userId, eventId);
   revalidarCalendario();
+}
+
+// ---------------------------------------------------------------------
+// Limpeza em massa do cronograma
+// ---------------------------------------------------------------------
+
+export async function contarEventosPorPeriodoAction(input: unknown) {
+  const userId = await exigirUsuario();
+  const dados = listarEventosPeriodoSchema.parse(input);
+  return service.contarEventosPorPeriodo(userId, new Date(dados.inicio), new Date(dados.fim));
+}
+
+export async function removerEventosPorPeriodoAction(input: unknown) {
+  const userId = await exigirUsuario();
+  const dados = removerEventosPorPeriodoSchema.parse(input);
+  const quantidade = await service.removerEventosPorPeriodo(userId, new Date(dados.inicio), new Date(dados.fim));
+  revalidarCalendario();
+  return quantidade;
+}
+
+export async function contarEventosPorTrilhaAction(trackId: string) {
+  const userId = await exigirUsuario();
+  return service.contarEventosPorTrilha(userId, trackId);
+}
+
+export async function removerEventosPorTrilhaAction(trackId: string) {
+  const userId = await exigirUsuario();
+  const quantidade = await service.removerEventosPorTrilha(userId, trackId);
+  revalidarCalendario();
+  return quantidade;
 }
 
 // ---------------------------------------------------------------------

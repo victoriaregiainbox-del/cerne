@@ -31,6 +31,16 @@ export const listarEventosPeriodoSchema = z.object({
   fim: z.string().datetime(),
 });
 
+export const removerEventosPorPeriodoSchema = z
+  .object({
+    inicio: z.string().datetime(),
+    fim: z.string().datetime(),
+  })
+  .refine((dados) => new Date(dados.fim) > new Date(dados.inicio), {
+    message: "O fim do período precisa vir depois do início.",
+    path: ["fim"],
+  });
+
 export const criarEventoManualSchema = z.object({
   trackId: z.string().min(1).optional(),
   topicId: z.string().min(1).optional(),

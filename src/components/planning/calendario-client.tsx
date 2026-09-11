@@ -19,6 +19,7 @@ import { ErrorText } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { corDaTrilha } from "@/components/tracks/track-badge-color";
 import { GerarCronogramaDialog } from "@/components/planning/gerar-cronograma-dialog";
+import { LimparCronogramaDialog } from "@/components/planning/limpar-cronograma-dialog";
 import { ReplanejarButton } from "@/components/planning/replanejar-button";
 import { EventoDetalheDialog } from "@/components/planning/evento-detalhe-dialog";
 import type { FaixaEditavel } from "@/components/planning/disponibilidade-editor";
@@ -211,6 +212,7 @@ export function CalendarioClient({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ReplanejarButton blocosAtrasados={blocosAtrasados} onReplanejado={carregar} />
+          <LimparCronogramaDialog trilhas={trilhas} onLimpo={carregar} />
           <GerarCronogramaDialog
             trilhas={trilhas}
             trilhaPreSelecionadaId={trilhaPreSelecionadaId}

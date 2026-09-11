@@ -2,8 +2,25 @@ import type { MetricaMeta, PeriodoMeta } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
 import { ErroPermissao } from "@/lib/planning/errors";
+import { removerEventoDoGoogle } from "@/lib/google/calendar";
 
 export { ErroPermissao };
+
+// Tenta remover o evento também do Google Calendar quando ele já foi
+// sincronizado para lá — best-effort: se o Google não estiver conectado,
+// se o token tiver expirado, ou se a chamada falhar por qualquer motivo,
+// a exclusão local segue em frente do mesmo jeito (o pior caso é um evento
+// órfão no Google, não um bloco "preso" no Cerne). Fecha a limitação
+// documentada na Fase 6 ("exclusão local não propaga pro Google") para
+// toda exclusão feita a partir de agora, individual ou em massa.
+async function removerDoGoogleSeExistir(userId: string, googleEventId: string | null) {
+  if (!googleEventId) return;
+  try {
+    await removerEventoDoGoogle(userId, googleEventId);
+  } catch (erro) {
+    console.warn("[planning] Falha ao remover evento do Google (seguindo com a exclusão local):", erro);
+  }
+}
 
 // ---------------------------------------------------------------------
 // Verificação de propriedade
@@ -111,8 +128,59 @@ export async function marcarEventoConcluido(userId: string, eventId: string, con
 }
 
 export async function removerEvento(userId: string, eventId: string) {
-  await garantirDonaDoEvento(userId, eventId);
+  const evento = await garantirDonaDoEvento(userId, eventId);
+  await removerDoGoogleSeExistir(userId, evento.googleEventId);
   await prisma.calendarEvent.delete({ where: { id: eventId } });
+}
+
+// ---------------------------------------------------------------------
+// Limpeza em massa do cronograma (por período ou por trilha inteira)
+// ---------------------------------------------------------------------
+//
+// Restrito a source: "PORTAL" nos dois casos — um evento importado do
+// Google (criado direto por lá e trazido pela sincronização) não é
+// "cronograma do Cerne", então limpar o cronograma nunca deve apagar algo
+// que a pessoa criou na própria agenda do Google.
+
+export async function contarEventosPorPeriodo(userId: string, inicio: Date, fim: Date) {
+  return prisma.calendarEvent.count({
+    where: { userId, source: "PORTAL", start: { lt: fim }, end: { gt: inicio } },
+  });
+}
+
+export async function removerEventosPorPeriodo(userId: string, inicio: Date, fim: Date): Promise<number> {
+  const eventos = await prisma.calendarEvent.findMany({
+    where: { userId, source: "PORTAL", start: { lt: fim }, end: { gt: inicio } },
+    select: { id: true, googleEventId: true },
+  });
+  if (eventos.length === 0) return 0;
+
+  for (const evento of eventos) {
+    await removerDoGoogleSeExistir(userId, evento.googleEventId);
+  }
+  await prisma.calendarEvent.deleteMany({ where: { id: { in: eventos.map((e) => e.id) } } });
+  return eventos.length;
+}
+
+export async function contarEventosPorTrilha(userId: string, trackId: string) {
+  await garantirDonaDaTrilha(userId, trackId);
+  return prisma.calendarEvent.count({ where: { userId, trackId, source: "PORTAL" } });
+}
+
+export async function removerEventosPorTrilha(userId: string, trackId: string): Promise<number> {
+  await garantirDonaDaTrilha(userId, trackId);
+
+  const eventos = await prisma.calendarEvent.findMany({
+    where: { userId, trackId, source: "PORTAL" },
+    select: { id: true, googleEventId: true },
+  });
+  if (eventos.length === 0) return 0;
+
+  for (const evento of eventos) {
+    await removerDoGoogleSeExistir(userId, evento.googleEventId);
+  }
+  await prisma.calendarEvent.deleteMany({ where: { id: { in: eventos.map((e) => e.id) } } });
+  return eventos.length;
 }
 
 // ---------------------------------------------------------------------

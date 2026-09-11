@@ -53,6 +53,7 @@ export async function obterTrilhaCompleta(userId: string, trackId: string) {
                 include: { subtopics: { orderBy: { order: "asc" } } },
               },
               prerequisitesOf: { include: { prerequisite: { select: { id: true, title: true } } } },
+              materials: { orderBy: { createdAt: "desc" } },
             },
           },
         },

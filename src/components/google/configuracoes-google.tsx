@@ -115,11 +115,11 @@ export function ConfiguracoesGoogle({ status }: { status: StatusIntegracao }) {
 
       <div className="flex items-center justify-between gap-4">
         <div>
-          <p className="text-sm text-fg">Backup de anotações no Google Drive</p>
+          <p className="text-sm text-fg">Backup de materiais no Google Drive</p>
           <p className="text-xs text-fg-subtle">
-            Guarda uma cópia das suas anotações e materiais no Drive. A pasta é criada quando a
-            trilha de anotações e materiais chegar (fase de acabamento) — a conexão já fica pronta
-            desde já.
+            Ativa o botão de backup manual em cada material (PDF ou imagem) da sua biblioteca. Os
+            arquivos enviados vão para uma pasta própria chamada &quot;Materiais do Cerne&quot; no
+            seu Drive — nada é enviado automaticamente, só quando você clicar em fazer backup.
           </p>
         </div>
         <Switch checked={status.driveEnabled} onCheckedChange={alternarDrive} label="Backup no Google Drive" />

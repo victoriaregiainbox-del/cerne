@@ -14,6 +14,22 @@ export const opcaoQuestaoSchema = z.object({
   texto: z.string().trim().min(1).max(300),
 });
 
+// Deliberadamente não usa z.record(): a sondagem interna de tipo do Zod v4
+// (baseada em Object.prototype.toString/Symbol.toStringTag) esbarra num erro
+// real do runtime de Server Actions do Next ("Cannot access toStringTag on
+// the server... temporary client reference") quando o valor chega pela
+// fronteira RSC de uma Server Action — mesmo bug encontrado e documentado em
+// validation/notes.ts na Fase 8. Uma checagem simples de "é objeto, não é
+// array, não é nulo, e todo valor é string" evita a sondagem problemática.
+const mapaDeParesSchema = z.custom<Record<string, string>>(
+  (valor) =>
+    typeof valor === "object" &&
+    valor !== null &&
+    !Array.isArray(valor) &&
+    Object.values(valor).every((v) => typeof v === "string"),
+  { message: "Associação inválida." }
+);
+
 // Validação para criação/edição MANUAL de questão. Os campos usados
 // dependem do tipo escolhido — o "superRefine" abaixo garante que só o
 // necessário para aquele tipo esteja presente, mesmo que o formulário
@@ -41,7 +57,7 @@ export const criarQuestaoSchema = z
     // ligando o id de um item da esquerda ao id do item certo da direita.
     paresEsquerda: z.array(opcaoQuestaoSchema).max(8).optional(),
     paresDireita: z.array(opcaoQuestaoSchema).max(8).optional(),
-    paresCorretos: z.record(z.string(), z.string()).optional(),
+    paresCorretos: mapaDeParesSchema.optional(),
   })
   .superRefine((dados, ctx) => {
     if (dados.tipo === "MULTIPLA_ESCOLHA") {

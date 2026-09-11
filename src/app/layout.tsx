@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -8,6 +8,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ToastProvider } from "@/components/ui/toast";
 import { SiteHeader } from "@/components/layout/site-header";
 import { THEME_INIT_SCRIPT } from "@/lib/design/theme-script";
+import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
+import { InstallPromptBanner } from "@/components/pwa/install-prompt-banner";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -22,6 +24,21 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Cerne — portal de estudos",
   description: "Organize sua rotina de estudos e acompanhe seu crescimento.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    title: "Cerne",
+    statusBarStyle: "default",
+  },
+};
+
+// Cor da barra de endereço/status (navegador mobile e app instalado). Usa o
+// token --primary do tema claro (src/app/globals.css) — o manifesto (PWA
+// instalado) não acompanha a troca de tema em tempo real, então fixamos o
+// valor do tema claro, o mesmo critério já usado nos ícones gerados por
+// scripts/gerar-icones-pwa.mjs.
+export const viewport: Viewport = {
+  themeColor: "#c2410c",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -35,12 +52,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-bg text-fg">
+        <ServiceWorkerRegister />
         <AuthSessionProvider>
           <ThemeProvider>
             <TooltipProvider>
               <ToastProvider>
                 <SiteHeader />
                 {children}
+                <InstallPromptBanner />
               </ToastProvider>
             </TooltipProvider>
           </ThemeProvider>

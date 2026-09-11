@@ -7,6 +7,7 @@ import { Settings } from "lucide-react";
 import { CerneLogo } from "@/components/icons/cerne-logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { GlobalSearchButton } from "@/components/search/global-search-button";
 
 export function SiteHeader() {
   const { status } = useSession();
@@ -31,6 +32,9 @@ export function SiteHeader() {
               <Link href="/revisao" className="text-sm font-medium text-fg-muted hover:text-fg">
                 Revisão
               </Link>
+              <Link href="/anotacoes" className="text-sm font-medium text-fg-muted hover:text-fg">
+                Anotações
+              </Link>
               <Link href="/calendario" className="text-sm font-medium text-fg-muted hover:text-fg">
                 Calendário
               </Link>
@@ -47,6 +51,7 @@ export function SiteHeader() {
 
           {status === "authenticated" ? (
             <>
+              <GlobalSearchButton />
               <Link
                 href="/configuracoes"
                 className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg"

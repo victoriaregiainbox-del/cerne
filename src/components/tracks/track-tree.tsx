@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -17,6 +17,8 @@ import {
   Layers,
   HelpCircle,
   CalendarDays,
+  FolderOpen,
+  NotebookPen,
 } from "lucide-react";
 
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -24,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { Tooltip } from "@/components/ui/tooltip";
 import { useToast } from "@/components/ui/toast";
 import { SortableList, ItemArrastavel } from "./sortable-list";
 import { TopicStatusSelect, type TopicStatus } from "./topic-status-select";
@@ -31,6 +34,7 @@ import { corDaTrilha } from "./track-badge-color";
 import { StudyTimerDialog } from "./study-timer-dialog";
 import { calcularProgresso } from "@/lib/tracks/progress";
 import type { obterTrilhaCompleta } from "@/lib/tracks/service";
+import { ModuleMaterials } from "@/components/materials/module-materials";
 import {
   criarEixoAction,
   atualizarEixoAction,
@@ -116,7 +120,15 @@ function TituloEditavel({
   );
 }
 
-export function TrackTree({ trilha }: { trilha: Trilha }) {
+export function TrackTree({
+  trilha,
+  focoId,
+  driveDisponivel = false,
+}: {
+  trilha: Trilha;
+  focoId?: string;
+  driveDisponivel?: boolean;
+}) {
   const router = useRouter();
   const [, iniciarTransicao] = useTransition();
   const [sessaoAberta, setSessaoAberta] = useState<{ moduleId: string; topicId?: string; titulo: string } | null>(
@@ -126,6 +138,22 @@ export function TrackTree({ trilha }: { trilha: Trilha }) {
   function atualizar() {
     iniciarTransicao(() => router.refresh());
   }
+
+  // Deep link vindo da busca global (?foco=<id de tópico ou módulo>): rola
+  // até o item e o destaca por alguns segundos, depois de dar tempo do eixo
+  // e módulo correspondentes já terem sido expandidos (ver AxisSection /
+  // ModuleCard abaixo, que usam `focoId` para decidir o estado inicial).
+  useEffect(() => {
+    if (!focoId) return;
+    const quadro = requestAnimationFrame(() => {
+      const elemento = document.getElementById(`topico-${focoId}`) ?? document.getElementById(`modulo-${focoId}`);
+      if (!elemento) return;
+      elemento.scrollIntoView({ behavior: "smooth", block: "center" });
+      elemento.classList.add("bg-primary-soft-bg");
+      setTimeout(() => elemento.classList.remove("bg-primary-soft-bg"), 2500);
+    });
+    return () => cancelAnimationFrame(quadro);
+  }, [focoId]);
 
   const todosOsTopicos = trilha.axes.flatMap((eixo) =>
     eixo.modules.flatMap((modulo) => modulo.topics)
@@ -179,6 +207,9 @@ export function TrackTree({ trilha }: { trilha: Trilha }) {
           <Link href={`/calendario?trilha=${trilha.id}`} className={buttonClasses("secundaria", "sm")}>
             <CalendarDays className="h-4 w-4" /> Cronograma
           </Link>
+          <Link href={`/trilhas/${trilha.id}/materiais`} className={buttonClasses("secundaria", "sm")}>
+            <FolderOpen className="h-4 w-4" /> Materiais
+          </Link>
           <Button variante="secundaria" tamanho="sm" onClick={handleArquivar}>
             {trilha.status === "ATIVA" ? (
               <>
@@ -211,6 +242,8 @@ export function TrackTree({ trilha }: { trilha: Trilha }) {
                 alcaDeArrasto={alcaDeArrasto}
                 onMudou={atualizar}
                 onAbrirSessao={setSessaoAberta}
+                focoId={focoId}
+                driveDisponivel={driveDisponivel}
               />
             )}
           </ItemArrastavel>
@@ -277,12 +310,16 @@ function AxisSection({
   alcaDeArrasto,
   onMudou,
   onAbrirSessao,
+  focoId,
+  driveDisponivel,
 }: {
   trilhaId: string;
   eixo: EixoT;
   alcaDeArrasto: ReactNode;
   onMudou: () => void;
   onAbrirSessao: (dados: { moduleId: string; topicId?: string; titulo: string }) => void;
+  focoId?: string;
+  driveDisponivel: boolean;
 }) {
   const [expandido, setExpandido] = useState(true);
   const progresso = calcularProgresso(eixo.modules.flatMap((m) => m.topics));
@@ -341,6 +378,8 @@ function AxisSection({
                     alcaDeArrasto={alcaModulo}
                     onMudou={onMudou}
                     onAbrirSessao={onAbrirSessao}
+                    focoId={focoId}
+                    driveDisponivel={driveDisponivel}
                   />
                 )}
               </ItemArrastavel>
@@ -408,14 +447,24 @@ function ModuleCard({
   alcaDeArrasto,
   onMudou,
   onAbrirSessao,
+  focoId,
+  driveDisponivel,
 }: {
   trilhaId: string;
   modulo: ModuloT;
   alcaDeArrasto: ReactNode;
   onMudou: () => void;
   onAbrirSessao: (dados: { moduleId: string; topicId?: string; titulo: string }) => void;
+  focoId?: string;
+  driveDisponivel: boolean;
 }) {
-  const [expandido, setExpandido] = useState(false);
+  // Um link vindo da busca global (?foco=...) pode apontar para o próprio
+  // módulo (materiais) ou para um tópico/subtópico dentro dele — nos dois
+  // casos o módulo precisa nascer expandido para o alvo ficar visível.
+  const contemAlvo =
+    !!focoId &&
+    (modulo.id === focoId || modulo.topics.some((t) => t.id === focoId || t.subtopics?.some((s) => s.id === focoId)));
+  const [expandido, setExpandido] = useState(contemAlvo);
   const progresso = calcularProgresso(modulo.topics);
 
   async function handleRemover() {
@@ -430,7 +479,7 @@ function ModuleCard({
   }
 
   return (
-    <div className="rounded-lg border border-border bg-bg-subtle p-3">
+    <div id={`modulo-${modulo.id}`} className="rounded-lg border border-border bg-bg-subtle p-3 transition-colors">
       <div className="flex items-center gap-2">
         {alcaDeArrasto}
         <button type="button" onClick={() => setExpandido((v) => !v)} className="text-fg-muted">
@@ -469,6 +518,13 @@ function ModuleCard({
           {modulo.description ? <p className="text-sm text-fg-muted">{modulo.description}</p> : null}
 
           <DetalhesModulo modulo={modulo} />
+
+          <ModuleMaterials
+            moduleId={modulo.id}
+            trackId={trilhaId}
+            materiais={modulo.materials}
+            driveDisponivel={driveDisponivel}
+          />
 
           <SortableList
             ids={modulo.topics.map((t) => t.id)}
@@ -642,7 +698,7 @@ function TopicRow({
   }
 
   return (
-    <div className="space-y-1">
+    <div id={`topico-${topico.id}`} className="space-y-1 rounded-md transition-colors">
       <div className="flex items-center gap-2 rounded-md py-1 hover:bg-surface">
         {alcaDeArrasto}
         <span className="flex-1 text-sm text-fg">{topico.title}</span>
@@ -654,6 +710,15 @@ function TopicRow({
         >
           <PlayCircle className="h-4 w-4" />
         </button>
+        <Tooltip conteudo="Nova anotação sobre este tópico">
+          <Link
+            href={`/anotacoes/nova?topicId=${topico.id}`}
+            className="rounded p-1 text-fg-subtle hover:bg-bg-subtle hover:text-fg"
+            aria-label={`Nova anotação sobre ${topico.title}`}
+          >
+            <NotebookPen className="h-4 w-4" />
+          </Link>
+        </Tooltip>
         <TopicStatusSelect value={topico.status as TopicStatus} onChange={handleStatus} />
         <button
           type="button"

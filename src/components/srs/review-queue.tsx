@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { useToast } from "@/components/ui/toast";
 import { FlashcardFace } from "@/components/flashcards/flashcard-face";
 import { corDaTrilha } from "@/components/tracks/track-badge-color";
 import { preverProximasDatas, type NotaRevisao } from "@/lib/srs/fsrs";
@@ -44,6 +45,7 @@ export function ReviewQueue({ filaInicial }: { filaInicial: ItemFila[] }) {
   const [revelado, setRevelado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [totalInicial] = useState(filaInicial.length);
+  const { notificarConquistas } = useToast();
 
   const item = fila[0];
 
@@ -76,7 +78,8 @@ export function ReviewQueue({ filaInicial }: { filaInicial: ItemFila[] }) {
   async function avaliar(nota: NotaRevisao) {
     setEnviando(true);
     try {
-      await revisarCartaoAction(item.id, nota);
+      const resultado = await revisarCartaoAction(item.id, nota);
+      notificarConquistas(resultado.conquistasDesbloqueadas);
       setFila((atual) => atual.slice(1));
       setRevelado(false);
     } finally {

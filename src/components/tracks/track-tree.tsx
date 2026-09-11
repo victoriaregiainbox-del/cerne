@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/components/ui/toast";
 import { SortableList, ItemArrastavel } from "./sortable-list";
 import { TopicStatusSelect, type TopicStatus } from "./topic-status-select";
 import { corDaTrilha } from "./track-badge-color";
@@ -627,8 +628,11 @@ function TopicRow({
   onMudou: () => void;
   onAbrirSessao: (dados: { moduleId: string; topicId?: string; titulo: string }) => void;
 }) {
+  const { notificarConquistas } = useToast();
+
   async function handleStatus(novoStatus: TopicStatus) {
-    await atualizarTopicoAction(trilhaId, topico.id, { status: novoStatus });
+    const resultado = await atualizarTopicoAction(trilhaId, topico.id, { status: novoStatus });
+    notificarConquistas(resultado.conquistasDesbloqueadas);
     onMudou();
   }
 
@@ -669,7 +673,8 @@ function TopicRow({
               <TopicStatusSelect
                 value={sub.status as TopicStatus}
                 onChange={async (novoStatus) => {
-                  await atualizarTopicoAction(trilhaId, sub.id, { status: novoStatus });
+                  const resultado = await atualizarTopicoAction(trilhaId, sub.id, { status: novoStatus });
+                  notificarConquistas(resultado.conquistasDesbloqueadas);
                   onMudou();
                 }}
               />

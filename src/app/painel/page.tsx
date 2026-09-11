@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { Layers } from "lucide-react";
+import { Layers, Flame, Gem, Brain } from "lucide-react";
 
 import { auth } from "@/lib/auth/auth";
 import { LogoutAllButton } from "@/components/auth/logout-all-button";
@@ -10,6 +10,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { TrackCard } from "@/components/tracks/track-card";
 import { listarTrilhas } from "@/lib/tracks/service";
 import { resumoDeEstudo } from "@/lib/tracks/sessions";
+import { estatisticasPrincipais } from "@/lib/growth/service";
 
 function formatarHoras(segundos: number) {
   const horas = Math.floor(segundos / 3600);
@@ -22,9 +23,10 @@ export default async function PainelPage() {
   const session = await auth();
   if (!session?.user) redirect("/entrar");
 
-  const [trilhas, resumo] = await Promise.all([
+  const [trilhas, resumo, estatisticas] = await Promise.all([
     listarTrilhas(session.user.id),
     resumoDeEstudo(session.user.id),
+    estatisticasPrincipais(session.user.id),
   ]);
   const trilhasAtivas = trilhas.filter((t) => t.status === "ATIVA");
 
@@ -55,6 +57,47 @@ export default async function PainelPage() {
           <p className="text-xl font-semibold text-fg">{formatarHoras(resumo.totalSegundos)}</p>
         </Card>
       </div>
+
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <Card className="flex items-center gap-3">
+          <span className="rounded-lg bg-warning-soft-bg p-2 text-warning-soft-fg">
+            <Flame className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-xs text-fg-subtle">Sequência atual</p>
+            <p className="text-lg font-semibold text-fg">
+              {estatisticas.streak.atual} {estatisticas.streak.atual === 1 ? "dia" : "dias"}
+            </p>
+          </div>
+        </Card>
+        <Card className="flex items-center gap-3">
+          <span className="rounded-lg bg-success-soft-bg p-2 text-success-soft-fg">
+            <Gem className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-xs text-fg-subtle">Tópicos dominados</p>
+            <p className="text-lg font-semibold text-fg">{estatisticas.topicosDominados}</p>
+          </div>
+        </Card>
+        <Card className="flex items-center gap-3">
+          <span className="rounded-lg bg-info-soft-bg p-2 text-info-soft-fg">
+            <Brain className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-xs text-fg-subtle">Taxa de retenção</p>
+            <p className="text-lg font-semibold text-fg">
+              {estatisticas.taxaRetencao === null ? "—" : `${estatisticas.taxaRetencao}%`}
+            </p>
+          </div>
+        </Card>
+      </div>
+
+      <Link
+        href="/progresso"
+        className="text-sm font-medium text-fg-muted hover:text-fg hover:underline"
+      >
+        Ver progresso completo →
+      </Link>
 
       <div className="space-y-4">
         <div className="flex items-center justify-between">

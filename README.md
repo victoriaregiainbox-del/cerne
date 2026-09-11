@@ -119,6 +119,28 @@ mesmo projeto do Google Cloud:
    "usuário de teste" conseguem conectar — adicione a sua em "Tela de
    consentimento OAuth" > "Usuários de teste".
 
+## Como ativar o envio de arquivos (Vercel Blob)
+
+A biblioteca de materiais permite enviar PDFs e imagens (além de links). Esses
+arquivos ficam guardados no Vercel Blob — um armazenamento de arquivos do
+mesmo Vercel que hospeda o site, então não precisa criar conta em mais um
+lugar quando o site já estiver publicado. Enquanto isso, para testar na sua
+máquina:
+
+1. Acesse [vercel.com](https://vercel.com) e crie uma conta gratuita (dá para
+   entrar direto com sua conta do Google).
+2. No painel, clique em "Storage" no menu de cima.
+3. Clique em "Create Database" e escolha "Blob".
+4. Dê um nome (ex.: "cerne-arquivos") e confirme.
+5. Depois de criado, o próprio Vercel mostra um valor chamado
+   `BLOB_READ_WRITE_TOKEN`, pronto para copiar.
+6. Cole esse valor no seu `.env`, na linha `BLOB_READ_WRITE_TOKEN`.
+7. Pare o servidor (Ctrl+C) e rode `npm run dev` de novo.
+
+Sem isso configurado, o Cerne continua funcionando normalmente — só o envio
+de PDF/imagem na biblioteca de materiais fica indisponível (materiais do
+tipo "link" não precisam disso).
+
 ## Comandos úteis
 
 ```bash

@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth/auth";
 import { resolverCurriculo } from "@/lib/curriculum/resolve";
 import { adotarCurriculoComoTrilha, criarTrilhaVazia } from "@/lib/tracks/materialize";
 import { registrarSessaoEstudo, type DadosNovaSessao } from "@/lib/tracks/sessions";
+import { verificarConquistas } from "@/lib/growth/achievements";
 import * as service from "@/lib/tracks/service";
 import {
   atualizarEixoSchema,
@@ -174,7 +175,9 @@ export async function atualizarTopicoAction(trackId: string, topicId: string, in
   const dados = atualizarTopicoSchema.parse(input);
   const topico = await service.atualizarTopico(userId, topicId, dados);
   revalidarTrilha(trackId);
-  return topico;
+  const conquistasDesbloqueadas =
+    dados.status === "CONCLUIDO" || dados.status === "DOMINADO" ? await verificarConquistas(userId) : [];
+  return { ...topico, conquistasDesbloqueadas };
 }
 
 export async function removerTopicoAction(trackId: string, topicId: string) {
@@ -199,5 +202,6 @@ export async function registrarSessaoAction(dados: DadosNovaSessao) {
   const sessao = await registrarSessaoEstudo(userId, dados);
   revalidarTrilha(dados.trackId);
   revalidatePath("/painel");
-  return sessao;
+  const conquistasDesbloqueadas = await verificarConquistas(userId);
+  return { ...sessao, conquistasDesbloqueadas };
 }

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 
 import { auth } from "@/lib/auth/auth";
+import { verificarConquistas } from "@/lib/growth/achievements";
 import * as service from "@/lib/quizzes/service";
 import {
   criarQuestaoSchema,
@@ -83,7 +84,8 @@ export async function finalizarSimuladoAction(quizId: string) {
   const quiz = await service.finalizarSimulado(userId, quizId);
   revalidatePath(`/simulados/${quizId}`);
   revalidatePath(`/trilhas/${quiz.trackId}/simulados`);
-  return quiz;
+  const conquistasDesbloqueadas = await verificarConquistas(userId);
+  return { ...quiz, conquistasDesbloqueadas };
 }
 
 export async function obterTaxaAcertoPorModuloAction(trackId: string) {

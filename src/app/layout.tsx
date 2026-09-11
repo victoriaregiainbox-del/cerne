@@ -5,6 +5,7 @@ import "./globals.css";
 import { AuthSessionProvider } from "@/components/providers/session-provider";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { ToastProvider } from "@/components/ui/toast";
 import { SiteHeader } from "@/components/layout/site-header";
 import { THEME_INIT_SCRIPT } from "@/lib/design/theme-script";
 
@@ -37,8 +38,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AuthSessionProvider>
           <ThemeProvider>
             <TooltipProvider>
-              <SiteHeader />
-              {children}
+              <ToastProvider>
+                <SiteHeader />
+                {children}
+              </ToastProvider>
             </TooltipProvider>
           </ThemeProvider>
         </AuthSessionProvider>

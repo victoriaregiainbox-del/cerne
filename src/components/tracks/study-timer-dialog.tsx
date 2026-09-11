@@ -7,6 +7,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Label, Input } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
 import { registrarSessaoAction } from "@/lib/tracks/actions";
 
 type Fase = "foco" | "pausa-curta" | "pausa-longa";
@@ -65,6 +66,7 @@ export function StudyTimerDialog({
   const [foco, setFoco] = useState(3);
   const [nota, setNota] = useState("");
   const [salvando, setSalvando] = useState(false);
+  const { notificarConquistas } = useToast();
 
   useEffect(() => {
     if (!rodando) return;
@@ -121,7 +123,7 @@ export function StudyTimerDialog({
   async function finalizarSessao() {
     setSalvando(true);
     try {
-      await registrarSessaoAction({
+      const resultado = await registrarSessaoAction({
         trackId,
         topicId,
         activityType: tipoAtividade,
@@ -139,6 +141,7 @@ export function StudyTimerDialog({
               }
             : undefined,
       });
+      notificarConquistas(resultado.conquistasDesbloqueadas);
       onRegistrada();
       onFechar();
     } finally {

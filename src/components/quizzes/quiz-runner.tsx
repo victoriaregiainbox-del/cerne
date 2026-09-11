@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { useToast } from "@/components/ui/toast";
 import { registrarRespostaAction, finalizarSimuladoAction } from "@/lib/quizzes/actions";
 import { ROTULO_TIPO_QUESTAO, type OpcaoQuestao, type OpcoesAssociacao } from "./rotulos";
 
@@ -160,6 +161,7 @@ export function QuizRunner({
   desempenhoPorModulo: DesempenhoModulo[];
 }) {
   const router = useRouter();
+  const { notificarConquistas } = useToast();
   const [indice, setIndice] = useState(0);
   const [respostas, setRespostas] = useState<Record<string, unknown>>(() =>
     Object.fromEntries(simulado.questoes.map((q) => [q.id, q.respostaSelecionada]))
@@ -197,7 +199,8 @@ export function QuizRunner({
 
   async function finalizar() {
     setFinalizando(true);
-    await finalizarSimuladoAction(simulado.id);
+    const resultado = await finalizarSimuladoAction(simulado.id);
+    notificarConquistas(resultado.conquistasDesbloqueadas);
     router.refresh();
   }
 

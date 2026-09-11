@@ -45,6 +45,9 @@ export function SiteHeader() {
               <Link href="/progresso" className="text-sm font-medium text-fg-muted hover:text-fg">
                 Progresso
               </Link>
+              <Link href="/assistente" className="text-sm font-medium text-fg-muted hover:text-fg">
+                Assistente
+              </Link>
             </>
           ) : null}
 

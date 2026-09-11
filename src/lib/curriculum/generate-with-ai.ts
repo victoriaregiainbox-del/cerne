@@ -1,4 +1,4 @@
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
 import {
@@ -9,22 +9,17 @@ import {
   type Modulo,
 } from "./schema";
 import { validarProfundidadeCurriculo, type RelatorioValidacao } from "./validator";
+import { obterClienteAnthropic, MODELO_PADRAO } from "@/lib/ai/anthropic-client";
 
 // Modelo padrão para geração de conteúdo. Sonnet equilibra qualidade e
 // custo — os currículos de assuntos comuns já vêm prontos da biblioteca
 // curada (ver catalog.ts), então esta chamada só roda para o que não está
 // nela.
-const MODELO_GERACAO = "claude-sonnet-5";
+const MODELO_GERACAO = MODELO_PADRAO;
 const MAX_TENTATIVAS_POR_BLOCO = 3;
 
-function obterCliente(): Anthropic {
-  const apiKey = process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) {
-    throw new Error(
-      "ANTHROPIC_API_KEY não configurada. Ela só é necessária para gerar currículos de assuntos fora da biblioteca curada."
-    );
-  }
-  return new Anthropic({ apiKey });
+function obterCliente() {
+  return obterClienteAnthropic();
 }
 
 // Zod v4 já sabe converter um schema em JSON Schema — usamos isso para o

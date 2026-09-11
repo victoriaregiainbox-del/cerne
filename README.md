@@ -252,9 +252,10 @@ consentimento OAuth do Google passa a ser necessário, não só recomendado,
 e o Google pode exigir uma revisão de verificação para os escopos de
 Calendar/Drive; (2) o plano gratuito do Neon e da Vercel têm limites de uso
 que valem a pena checar antes de crescer; (3) a geração de estrutura por IA
-(Anthropic) tem custo por uso — múltiplas pessoas gerando trilhas novas
-aumenta esse custo. Nada disso impede o Cerne de crescer para mais gente,
-só não foi o desenho original deste projeto.
+(Anthropic) e o assistente de estudos (OpenAI) têm custo por uso — mais
+gente usando aumenta esse custo em duas contas separadas. Nada disso
+impede o Cerne de crescer para mais gente, só não foi o desenho original
+deste projeto.
 
 ## Comandos úteis
 

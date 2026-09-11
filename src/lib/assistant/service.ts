@@ -1,6 +1,7 @@
-import type Anthropic from "@anthropic-ai/sdk";
+import OpenAI from "openai";
+import type { ChatCompletionMessageParam, ChatCompletionContentPart } from "openai/resources/chat/completions";
 
-import { obterClienteAnthropic, MODELO_PADRAO } from "@/lib/ai/anthropic-client";
+import { obterClienteOpenAI, MODELO_ASSISTENTE } from "@/lib/ai/openai-client";
 import type { MensagemAssistente } from "@/lib/validation/assistant";
 
 const PROMPT_DE_SISTEMA = `
@@ -27,30 +28,23 @@ Regras:
   pessoa, não conselhos vagos como "estude mais sobre o assunto".
 `.trim();
 
-export function paraConteudoAnthropic(mensagem: MensagemAssistente): Anthropic.MessageParam["content"] {
-  const blocos: Anthropic.MessageParam["content"] = [];
+export function paraConteudoOpenAI(mensagem: MensagemAssistente): string | ChatCompletionContentPart[] {
+  if (!mensagem.imagem) return mensagem.texto;
 
-  if (mensagem.imagem) {
-    blocos.push({
-      type: "image",
-      source: { type: "base64", media_type: mensagem.imagem.mediaType, data: mensagem.imagem.base64 },
-    });
-  }
-
-  if (mensagem.texto) {
-    blocos.push({ type: "text", text: mensagem.texto });
-  }
-
+  const blocos: ChatCompletionContentPart[] = [
+    { type: "image_url", image_url: { url: `data:${mensagem.imagem.mediaType};base64,${mensagem.imagem.base64}` } },
+  ];
+  if (mensagem.texto) blocos.push({ type: "text", text: mensagem.texto });
   return blocos;
 }
 
 // Transforma o histórico simplificado (o formato que o cliente manda) no
-// formato de mensagens da Anthropic. Mensagens vazias (sem texto e sem
+// formato de mensagens da OpenAI. Mensagens vazias (sem texto e sem
 // imagem) são descartadas — a API rejeita conteúdo vazio.
-export function paraMensagensAnthropic(mensagens: MensagemAssistente[]): Anthropic.MessageParam[] {
+export function paraMensagensOpenAI(mensagens: MensagemAssistente[]): ChatCompletionMessageParam[] {
   return mensagens
     .filter((m) => m.texto.trim().length > 0 || m.imagem)
-    .map((mensagem) => ({ role: mensagem.role, content: paraConteudoAnthropic(mensagem) }));
+    .map((mensagem) => ({ role: mensagem.role, content: paraConteudoOpenAI(mensagem) }) as ChatCompletionMessageParam);
 }
 
 // Devolve um stream de texto puro (só o conteúdo da resposta, sem
@@ -59,33 +53,37 @@ export function paraMensagensAnthropic(mensagens: MensagemAssistente[]): Anthrop
 // à parte para um caso de uso simples como este (uma conversa de cada
 // vez, sem múltiplas ferramentas nem histórico persistido).
 export async function* streamResposta(mensagens: MensagemAssistente[]): AsyncGenerator<string> {
-  const client = obterClienteAnthropic();
+  const client = obterClienteOpenAI();
 
-  const stream = client.messages.stream({
-    model: MODELO_PADRAO,
+  const stream = await client.chat.completions.create({
+    model: MODELO_ASSISTENTE,
     max_tokens: 2048,
-    system: PROMPT_DE_SISTEMA,
-    messages: paraMensagensAnthropic(mensagens),
+    stream: true,
+    messages: [{ role: "system", content: PROMPT_DE_SISTEMA }, ...paraMensagensOpenAI(mensagens)],
   });
 
-  for await (const evento of stream) {
-    if (evento.type === "content_block_delta" && evento.delta.type === "text_delta") {
-      yield evento.delta.text;
-    }
+  for await (const pedaco of stream) {
+    const texto = pedaco.choices[0]?.delta?.content;
+    if (texto) yield texto;
   }
 }
 
 export function traduzirErroAssistente(erro: unknown): string {
-  const mensagem = erro instanceof Error ? erro.message : String(erro);
+  if (erro instanceof OpenAI.APIError) {
+    if (erro.status === 401) {
+      return "O assistente ainda não foi configurado neste site (chave de IA inválida). Avise quem administra o Cerne.";
+    }
+    if (erro.status === 429) {
+      return "O assistente está sobrecarregado agora. Tente de novo em alguns instantes.";
+    }
+    if (erro.status === 413 || erro.code === "image_parse_error") {
+      return "A imagem enviada não pôde ser processada pelo assistente. Tente uma versão menor ou outro arquivo.";
+    }
+  }
 
-  if (mensagem.includes("ANTHROPIC_API_KEY")) {
+  const mensagem = erro instanceof Error ? erro.message : String(erro);
+  if (mensagem.includes("OPENAI_API_KEY")) {
     return "O assistente ainda não foi configurado neste site (falta a chave de IA). Avise quem administra o Cerne.";
-  }
-  if (mensagem.includes("overloaded") || mensagem.includes("rate_limit") || mensagem.includes("429")) {
-    return "O assistente está sobrecarregado agora. Tente de novo em alguns instantes.";
-  }
-  if (mensagem.includes("image") && mensagem.includes("too large")) {
-    return "A imagem enviada é muito grande para o assistente processar. Tente uma versão menor.";
   }
   return "Não foi possível falar com o assistente agora. Tente de novo em instantes.";
 }

@@ -141,6 +141,121 @@ Sem isso configurado, o Cerne continua funcionando normalmente — só o envio
 de PDF/imagem na biblioteca de materiais fica indisponível (materiais do
 tipo "link" não precisam disso).
 
+## Como publicar o Cerne na internet
+
+Este passo a passo assume que o Cerne é para seu uso pessoal (só você faz
+login) — é o caso de tudo que foi construído até aqui: existe uma única
+conta real usando o portal. Se um dia você quiser convidar outras pessoas,
+releia a seção "Sobre convidar outras pessoas" no fim deste guia antes.
+
+### 1. Coloque o código no GitHub
+
+1. Acesse [github.com](https://github.com) e crie uma conta gratuita, se
+   ainda não tiver.
+2. Clique em "New repository". Dê um nome (ex.: "cerne") e deixe como
+   **privado** — o código não precisa ficar público. Não marque nenhuma
+   opção de criar `README`/`.gitignore` (o projeto já tem os dois).
+3. O GitHub vai mostrar alguns comandos para rodar. Na pasta do projeto, no
+   terminal, rode (trocando a URL pela que o GitHub te mostrou):
+
+   ```bash
+   git remote add origin https://github.com/SEU-USUARIO/cerne.git
+   git push -u origin master
+   ```
+
+### 2. Crie o projeto na Vercel
+
+1. Acesse [vercel.com](https://vercel.com) — se você já criou a conta para
+   o Vercel Blob (seção acima), use a mesma.
+2. Clique em "Add New" > "Project" e escolha "Import" no repositório do
+   GitHub que você acabou de criar (a Vercel pode pedir para autorizar o
+   acesso ao GitHub na primeira vez — aceite).
+3. Na tela de configuração, antes de clicar em "Deploy", abra "Environment
+   Variables" e cole **cada uma** das variáveis do seu `.env`, com estas
+   diferenças:
+   - `AUTH_URL`: use o endereço que a Vercel vai te dar (algo como
+     `https://cerne-seunome.vercel.app`) — a própria tela de configuração
+     mostra esse endereço antes de você publicar.
+   - `DATABASE_URL`, `BLOB_READ_WRITE_TOKEN` e as demais: pode colar
+     exatamente os mesmos valores que já estão no seu `.env` local — usar o
+     mesmo banco de dados e o mesmo armazenamento de arquivos na versão
+     publicada significa que suas trilhas, anotações e progresso de agora
+     continuam lá quando você acessar pelo endereço novo (é o mesmo banco,
+     só acessado de dois lugares diferentes: seu computador e a internet).
+4. Clique em "Deploy" e aguarde alguns minutos.
+
+### 3. Atualize as credenciais do Google
+
+O Google só aceita logins vindos de endereços que você cadastrou antes.
+
+1. Volte ao [console.cloud.google.com](https://console.cloud.google.com),
+   no projeto "Cerne" > "Credenciais" > seu "ID do cliente OAuth".
+2. Em "Origens JavaScript autorizadas", adicione o endereço novo (sem
+   barra no final): `https://cerne-seunome.vercel.app`
+3. Em "URIs de redirecionamento autorizados", adicione:
+   `https://cerne-seunome.vercel.app/api/auth/callback/google` e também
+   `https://cerne-seunome.vercel.app/api/integracoes/google/callback`
+4. Salve. **Não remova** as entradas com `localhost:3000` — assim login e
+   sincronização continuam funcionando tanto no site publicado quanto na
+   sua máquina.
+
+### 4. Confirme as tarefas agendadas (cron)
+
+Na Vercel, abra o projeto > aba "Cron Jobs" e confira se aparecem as três
+tarefas (sincronizar Google, relatório semanal, notificações diárias) —
+elas são detectadas automaticamente a partir do arquivo `vercel.json` do
+projeto, nenhuma configuração extra é necessária. Se alguma não aparecer
+(o plano gratuito da Vercel tem um limite de tarefas agendadas), veja a
+alternativa registrada em `DECISOES.md` (Fase 7): um serviço externo
+gratuito como [cron-job.org](https://cron-job.org) pode chamar o mesmo
+endereço (ex.: `https://cerne-seunome.vercel.app/api/cron/relatorio-semanal`)
+no horário desejado, enviando o cabeçalho
+`Authorization: Bearer SEU_CRON_SECRET`.
+
+### 5. Confira se tudo funciona
+
+Acesse o endereço publicado, entre com sua conta, e confirme que suas
+trilhas e seu progresso aparecem normalmente. Teste também o login com
+Google e a conexão do Calendar/Drive pelo endereço novo.
+
+### Sobre o aviso "app não verificado" do Google
+
+Enquanto a "Tela de consentimento OAuth" do seu projeto no Google Cloud
+estiver em modo de teste (o padrão, e perfeitamente adequado para uso
+pessoal), o Google mostra uma tela de aviso "app não verificado" antes de
+autorizar — normal, clique em "Avançado" > "Acessar Cerne (não seguro)"
+para continuar; é o mesmo Google Cloud que você mesma configurou. Um efeito
+colateral desse modo é que a permissão do Calendar/Drive pode expirar
+depois de alguns dias, pedindo para reconectar em Configurações — se isso
+incomodar, publicar a tela de consentimento (botão "Publish app" no Google
+Cloud Console) remove esse limite; para uma conta só sua, isso não exige
+passar pela revisão completa do Google.
+
+### Backup dos seus dados
+
+- **Banco de dados (Neon)**: o plano gratuito do Neon mantém automaticamente
+  um histórico recente do banco (restauração por ponto no tempo) — confira
+  o período de retenção atual no painel do seu projeto Neon, em "Backups"
+  ou "Restore". Não é preciso configurar nada à parte.
+- **Materiais (PDFs e imagens)**: use o botão "Fazer backup no Google
+  Drive" de cada material importante na biblioteca — copia o arquivo para
+  uma pasta própria ("Materiais do Cerne") na sua conta do Google,
+  independente do Vercel Blob.
+- Não existe hoje um botão único de "exportar tudo" (anotações, trilhas,
+  histórico) — para isso, o backup do próprio Neon é a rede de segurança.
+
+### Sobre convidar outras pessoas
+
+Tudo acima assume uso pessoal. Se um dia você quiser que outras pessoas
+criem conta no Cerne, vale revisar antes: (1) publicar a tela de
+consentimento OAuth do Google passa a ser necessário, não só recomendado,
+e o Google pode exigir uma revisão de verificação para os escopos de
+Calendar/Drive; (2) o plano gratuito do Neon e da Vercel têm limites de uso
+que valem a pena checar antes de crescer; (3) a geração de estrutura por IA
+(Anthropic) tem custo por uso — múltiplas pessoas gerando trilhas novas
+aumenta esse custo. Nada disso impede o Cerne de crescer para mais gente,
+só não foi o desenho original deste projeto.
+
 ## Comandos úteis
 
 ```bash

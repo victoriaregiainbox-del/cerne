@@ -52,13 +52,21 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-bg text-fg">
+        <a
+          href="#conteudo-principal"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-fg"
+        >
+          Pular para o conteúdo
+        </a>
         <ServiceWorkerRegister />
         <AuthSessionProvider>
           <ThemeProvider>
             <TooltipProvider>
               <ToastProvider>
                 <SiteHeader />
-                {children}
+                <div id="conteudo-principal" className="flex flex-1 flex-col">
+                  {children}
+                </div>
                 <InstallPromptBanner />
               </ToastProvider>
             </TooltipProvider>

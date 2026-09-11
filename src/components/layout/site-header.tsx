@@ -8,6 +8,7 @@ import { CerneLogo } from "@/components/icons/cerne-logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { GlobalSearchButton } from "@/components/search/global-search-button";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 
 export function SiteHeader() {
   const { status } = useSession();
@@ -52,6 +53,7 @@ export function SiteHeader() {
           {status === "authenticated" ? (
             <>
               <GlobalSearchButton />
+              <NotificationBell />
               <Link
                 href="/configuracoes"
                 className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg"

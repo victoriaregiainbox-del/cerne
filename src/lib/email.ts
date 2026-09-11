@@ -62,6 +62,25 @@ export function buildPasswordResetEmailHtml(resetUrl: string) {
   `;
 }
 
+export function buildNotificationEmailHtml(titulo: string, corpo: string, urlDestino?: string) {
+  return `
+    <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+      <h1 style="font-size: 20px;">${titulo}</h1>
+      <p>${corpo}</p>
+      ${
+        urlDestino
+          ? `<p>
+        <a href="${urlDestino}"
+           style="display:inline-block;padding:12px 20px;background:#1a1a1a;color:#fff;text-decoration:none;border-radius:8px;">
+          Abrir no Cerne
+        </a>
+      </p>`
+          : ""
+      }
+    </div>
+  `;
+}
+
 export function buildVerificationEmailHtml(verificationUrl: string) {
   return `
     <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">

@@ -3,7 +3,9 @@ import { CheckCircle2, XCircle } from "lucide-react";
 
 import { auth } from "@/lib/auth/auth";
 import { obterStatusIntegracao } from "@/lib/google/service";
+import { obterPreferenciasNotificacao } from "@/lib/notifications/service";
 import { ConfiguracoesGoogle } from "@/components/google/configuracoes-google";
+import { PreferenciasNotificacoes } from "@/components/notifications/preferencias-notificacoes";
 
 export const metadata = {
   title: "Configurações — Cerne",
@@ -17,7 +19,11 @@ export default async function ConfiguracoesPage({
   const session = await auth();
   if (!session?.user?.id) redirect("/entrar");
 
-  const [status, params] = await Promise.all([obterStatusIntegracao(session.user.id), searchParams]);
+  const [status, preferenciasNotificacao, params] = await Promise.all([
+    obterStatusIntegracao(session.user.id),
+    obterPreferenciasNotificacao(session.user.id),
+    searchParams,
+  ]);
 
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 px-4 py-10 sm:px-6">
@@ -34,6 +40,7 @@ export default async function ConfiguracoesPage({
         </div>
       ) : null}
 
+      <PreferenciasNotificacoes preferencias={preferenciasNotificacao} />
       <ConfiguracoesGoogle status={status} />
     </main>
   );

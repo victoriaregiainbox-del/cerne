@@ -3,6 +3,8 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calcularStreak, calcularTaxaRetencao, compararSemanas, chaveDoDia } from "@/lib/growth/metrics";
 import { horasPorMateria, distribuicaoPorTipoAtividade } from "@/lib/growth/service";
+import { criarNotificacao } from "@/lib/notifications/service";
+import { sendTransactionalEmail, buildNotificationEmailHtml } from "@/lib/email";
 
 function inicioDoDia(data: Date) {
   return new Date(data.getFullYear(), data.getMonth(), data.getDate());
@@ -157,14 +159,38 @@ export async function listarRelatoriosDisponiveis(userId: string) {
   });
 }
 
+// O relatório em si (visível em /relatorios) não tem um interruptor próprio
+// de "app" — só de e-mail (ver User.notifyWeeklyReportEmail) — então é
+// gerado para todas as pessoas, e a notificação dentro do site também
+// aparece pra todas; o e-mail só sai pra quem ligou essa preferência.
+async function notificarRelatorioSemanal(userId: string, email: string, dados: DadosRelatorioSemanal) {
+  const urlBase = process.env.AUTH_URL ?? "http://localhost:3000";
+  const titulo = "Seu relatório semanal está pronto";
+  const corpo = `Você estudou ${Math.round(dados.segundosEstudados / 60)} minutos essa semana. Veja o resumo completo e as sugestões para a próxima.`;
+
+  await criarNotificacao(userId, { type: "RELATORIO_SEMANAL", channel: "APP", title: titulo, body: corpo });
+
+  const preferencias = await prisma.user.findUnique({ where: { id: userId }, select: { notifyWeeklyReportEmail: true } });
+  if (preferencias?.notifyWeeklyReportEmail) {
+    const resultado = await sendTransactionalEmail({
+      to: email,
+      subject: titulo,
+      html: buildNotificationEmailHtml(titulo, corpo, `${urlBase}/relatorios`),
+    });
+    if (resultado.sent) {
+      await criarNotificacao(userId, { type: "RELATORIO_SEMANAL", channel: "EMAIL", title: titulo, body: corpo });
+    }
+  }
+}
+
 export async function gerarRelatoriosDaSemanaParaTodos(weekStart: Date) {
-  const usuarios = await prisma.user.findMany({
-    where: { notifyWeeklyReportEmail: true },
-    select: { id: true },
-  });
+  const usuarios = await prisma.user.findMany({ select: { id: true, email: true } });
 
   const resultados = await Promise.allSettled(
-    usuarios.map((u) => gerarRelatorioSemanal(u.id, weekStart))
+    usuarios.map(async (u) => {
+      const dados = await gerarRelatorioSemanal(u.id, weekStart);
+      await notificarRelatorioSemanal(u.id, u.email, dados);
+    })
   );
 
   const falhas = resultados.filter((r) => r.status === "rejected").length;

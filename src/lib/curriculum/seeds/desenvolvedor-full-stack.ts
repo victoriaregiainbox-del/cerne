@@ -1,37 +1,41 @@
 import type { CurriculoBlueprint } from "../schema";
 
-export const slug = "fintech-fullstack-uxui";
+// Trilha de desenvolvimento (frontend + backend + integrações + projetos)
+// separada da trilha de UX/UI (ver ux-ui-designer-fintech.ts) a pedido da
+// usuária — as duas nasceram de um único currículo combinado
+// ("Desenvolvedor Full-Stack & UX/UI Designer Especialista em FinTechs",
+// removido do catálogo) e foram divididas em duas trilhas independentes,
+// cada uma completa por conta própria. O conteúdo técnico (React/Next.js,
+// backend, PIX, Open Finance) é o mesmo já validado — só o eixo de UX/UI
+// saiu daqui, e o único pré-requisito que apontava para um módulo de lá
+// ("Onboarding, KYC e segurança percebida no design") foi redirecionado
+// para o último módulo que sobrou nesta trilha.
+
+export const slug = "desenvolvedor-full-stack";
 export const aliases = [
-  "fintech",
-  "fintechs",
-  "desenvolvedor fintech",
-  "desenvolvedora fintech",
+  "desenvolvedor full-stack",
+  "desenvolvedora full-stack",
+  "desenvolvedor full stack",
   "full-stack fintech",
   "full stack fintech",
   "programador de banco digital",
   "programadora de banco digital",
-  "ux ui financeiro",
-  "ux/ui para fintech",
-  "design de produtos financeiros",
-  "design para bancos digitais",
   "desenvolvedor de banco digital",
   "open finance",
   "open banking",
   "pix para desenvolvedores",
   "desenvolvedor de pagamentos",
   "gateway de pagamento",
-  "ux designer fintech",
-  "ui designer fintech",
-  "produtos financeiros digitais",
   "desenvolvedor full-stack fintech",
-  "designer de produtos financeiros",
+  "backend financeiro",
+  "frontend financeiro",
 ];
 
 export const blueprint: CurriculoBlueprint = {
-  titulo: "Desenvolvedor Full-Stack & UX/UI Designer Especialista em FinTechs",
+  titulo: "Desenvolvedor Full-Stack",
   descricao:
-    "Trilha completa para quem quer atuar construindo produtos financeiros: cobre frontend moderno (React/Next.js, com comparativo a Vue), backend e modelagem de dados para dinheiro (livro-razão, idempotência, auditoria), as integrações que movem o mercado brasileiro (Open Finance, PIX de verdade, gateways de pagamento, OAuth2 financeiro) e a especialidade de UX/UI para fintech (design systems acessíveis, dashboards analíticos, fluxos de alta conversão, KYC), fechando com projetos práticos de microcrédito, checkout e investimentos.",
-  area: "Desenvolvimento Full-Stack e UX/UI para Produtos Financeiros",
+    "Trilha completa de desenvolvimento full-stack para produtos financeiros: frontend moderno (React/Next.js, com comparativo a Vue), backend e modelagem de dados para dinheiro (livro-razão, idempotência, auditoria), e as integrações que movem o mercado brasileiro (Open Finance, PIX de verdade, gateways de pagamento, OAuth2 financeiro), fechando com projetos práticos completos de microcrédito, checkout e investimentos.",
+  area: "Desenvolvimento Full-Stack para Produtos Financeiros",
   eixos: [
     {
       titulo: "Frontend moderno para produtos financeiros",
@@ -507,181 +511,26 @@ export const blueprint: CurriculoBlueprint = {
       ],
     },
     {
-      titulo: "UX/UI especializado para produtos financeiros",
-      descricao:
-        "A especialidade de design que separa um produto financeiro genérico de um confiável: design systems acessíveis, dashboards que comunicam dados financeiros com clareza, fluxos transacionais de alta conversão e onboarding com KYC que não afugenta quem usa o produto.",
-      nivel: "AVANCADO",
-      ordem: 3,
-      modulos: [
-        {
-          titulo: "Design systems acessíveis para fintechs",
-          descricao:
-            "Tokens de design com contraste garantido, documentação de todos os estados de um componente, e uma paleta semântica que comunica risco e sucesso sem depender só da cor.",
-          nivelCognitivo: "APLICAR",
-          dificuldade: "INTERMEDIARIO",
-          cargaHorariaEstimadaMinutos: 240,
-          objetivosAprendizagem: [
-            "Consegue estruturar tokens de design de cor, espaçamento e tipografia que garantem contraste mínimo AA em todos os componentes financeiros.",
-            "Consegue documentar um componente de design system incluindo estados de erro, foco, desabilitado e carregamento.",
-            "Consegue avaliar se um componente de terceiros atende aos requisitos de acessibilidade antes de adotá-lo num produto financeiro.",
-            "Consegue justificar a escolha de uma paleta de cores que comunique risco, sucesso e alerta sem depender exclusivamente da cor.",
-          ],
-          preRequisitos: ["Idempotência e confiabilidade em APIs de pagamento"],
-          errosComuns: [
-            "Criar tokens de cor visualmente bonitos mas que falham no contraste mínimo exigido pela WCAG quando testados de verdade.",
-            "Documentar só o estado padrão de um componente, deixando estado de erro e carregamento a critério de cada pessoa desenvolvedora.",
-            "Adotar uma biblioteca de UI popular sem auditar sua acessibilidade, herdando problemas para todo o produto.",
-          ],
-          criterioDominio:
-            "A pessoa entrega um design system em miniatura, com tokens e cinco componentes, com todos os estados documentados, contraste validado com ferramenta apropriada, e uma justificativa escrita da paleta semântica escolhida para valores positivos, negativos e neutros.",
-          tiposExercicio: ["PRATICA", "PROJETO", "LEITURA"],
-          glossario: [
-            { termo: "Design token", definicao: "Valor nomeado e reutilizável, como cor, espaçamento ou tipografia, que centraliza decisões visuais e facilita manter consistência e acessibilidade." },
-            { termo: "Estado de componente", definicao: "Variação visual e funcional de um componente, como padrão, foco, erro, desabilitado ou carregando, que precisa ser projetada explicitamente." },
-            { termo: "Paleta semântica", definicao: "Conjunto de cores associadas a significados, como sucesso, erro, alerta e neutro, em vez de nomes literais de cor." },
-          ],
-          topicos: [
-            { titulo: "Tokens de design e contraste mínimo AA", descricao: "Estruturando cor, espaçamento e tipografia de forma centralizada e testável." },
-            { titulo: "Documentando estados de componente", descricao: "Erro, foco, desabilitado e carregando como parte obrigatória da especificação, não um extra." },
-            { titulo: "Paleta semântica para valores positivos, negativos e neutros", descricao: "Escolhendo cores que comuniquem significado de forma consistente em todo o produto." },
-            { titulo: "Auditoria de acessibilidade de bibliotecas de componentes de terceiros", descricao: "Verificando antes de adotar, não depois de já estar em produção." },
-            { titulo: "Tipografia e legibilidade de números em telas financeiras", descricao: "Escolhas de fonte e espaçamento que reduzem erro de leitura de valores monetários." },
-            { titulo: "Governança de design system entre times de produto", descricao: "Como manter consistência quando várias equipes usam o mesmo sistema de design." },
-          ],
-        },
-        {
-          titulo: "Dashboards analíticos e visualização de dados financeiros",
-          descricao:
-            "Como escolher o tipo certo de gráfico para cada pergunta financeira, evitar escalas enganosas, e garantir que um dashboard complexo tenha uma alternativa acessível.",
-          nivelCognitivo: "ANALISAR",
-          dificuldade: "INTERMEDIARIO",
-          cargaHorariaEstimadaMinutos: 270,
-          objetivosAprendizagem: [
-            "Consegue escolher o tipo de gráfico correto, como linha, barra ou área, para representar tendência, comparação ou composição de dados financeiros.",
-            "Consegue avaliar quando um gráfico está distorcendo visualmente a escala ou o zero do eixo.",
-            "Consegue projetar uma alternativa acessível, como tabela ou resumo textual, para um gráfico complexo num dashboard de investimentos.",
-            "Consegue aplicar o princípio de reduzir elementos visuais não informativos num dashboard sobrecarregado.",
-          ],
-          preRequisitos: ["Design systems acessíveis para fintechs"],
-          errosComuns: [
-            "Usar gráfico de pizza para comparar muitas categorias, quando uma barra ordenada comunicaria a diferença com mais clareza.",
-            "Cortar o eixo vertical sem indicação clara, exagerando visualmente uma variação pequena de rentabilidade.",
-            "Construir um dashboard sem nenhuma alternativa textual, tornando dados críticos inacessíveis para quem usa leitor de tela.",
-          ],
-          criterioDominio:
-            "A pessoa redesenha um dashboard de investimentos existente e sobrecarregado, justificando a troca de pelo menos dois tipos de gráfico, corrigindo uma escala enganosa, e entregando uma versão com alternativa textual ou tabular acessível para os dados principais.",
-          tiposExercicio: ["PRATICA", "PROJETO", "QUESTAO"],
-          glossario: [
-            { termo: "Data-ink ratio", definicao: "Proporção de tinta ou pixels de um gráfico que realmente carrega informação, em oposição à decoração sem função comunicativa." },
-            { termo: "Eixo truncado", definicao: "Gráfico cujo eixo não começa em zero, o que pode exagerar visualmente diferenças pequenas entre valores." },
-            { termo: "Visualização acessível", definicao: "Representação de dado visual acompanhada de uma alternativa textual ou tabular equivalente para quem usa leitor de tela." },
-          ],
-          topicos: [
-            { titulo: "Escolhendo o tipo certo de gráfico para cada pergunta financeira", descricao: "Tendência, comparação e composição pedem tipos de gráfico diferentes." },
-            { titulo: "Escalas enganosas: eixo truncado e proporção distorcida", descricao: "Como identificar e corrigir um gráfico que exagera visualmente uma variação." },
-            { titulo: "Reduzindo ruído visual em dashboards", descricao: "Removendo elementos decorativos que não ajudam a leitura do dado." },
-            { titulo: "Alternativas textuais e tabulares para gráficos complexos", descricao: "Garantindo que o mesmo dado seja acessível por mais de um canal sensorial." },
-            { titulo: "Atualização em tempo real de dashboards sem quebrar a leitura", descricao: "Evitando que atualizações constantes prejudiquem a compreensão do dado." },
-            { titulo: "Hierarquia visual num dashboard financeiro", descricao: "O que deve chamar atenção primeiro e o que pode ficar em segundo plano." },
-          ],
-        },
-        {
-          titulo: "Fluxos transacionais de alta conversão e redução de atrito",
-          descricao:
-            "Como identificar pontos de abandono num funil transacional, reduzir campos sem perder dados obrigatórios, e decidir quando uma confirmação extra protege e quando só atrapalha.",
-          nivelCognitivo: "AVALIAR",
-          dificuldade: "INTERMEDIARIO",
-          cargaHorariaEstimadaMinutos: 270,
-          objetivosAprendizagem: [
-            "Consegue identificar pontos de abandono num funil de checkout usando dados de queda por etapa.",
-            "Consegue reduzir o número de campos de um formulário transacional sem perder informação obrigatória por regulação.",
-            "Consegue projetar validação embutida que previne erro antes do envio, em vez de só reportar depois.",
-            "Consegue avaliar o equilíbrio entre confirmar uma ação, aumentando a segurança percebida, e adicionar atrito desnecessário que reduz conversão.",
-          ],
-          preRequisitos: ["Dashboards analíticos e visualização de dados financeiros"],
-          errosComuns: [
-            "Adicionar uma etapa de confirmação extra para toda ação, mesmo as de baixo risco, aumentando abandono sem ganho real de segurança.",
-            "Pedir todos os dados possíveis logo na primeira tela em vez de solicitar progressivamente conforme necessário.",
-            "Validar o formulário só no envio final, obrigando a pessoa a descobrir todos os erros de uma vez ao final do processo.",
-          ],
-          criterioDominio:
-            "A pessoa analisa um funil de checkout com dados de abandono por etapa, propõe e justifica pelo menos três mudanças de fluxo, como redução de campos, validação embutida e remoção de confirmação desnecessária, estimando o impacto esperado na conversão.",
-          tiposExercicio: ["PRATICA", "PROJETO", "QUESTAO"],
-          glossario: [
-            { termo: "Funil de conversão", definicao: "Sequência de etapas que a pessoa percorre até completar uma ação, como cadastro ou checkout, medida por taxa de queda em cada etapa." },
-            { termo: "Atrito", definicao: "Qualquer elemento de um fluxo que exige esforço extra da pessoa usuária, podendo ser necessário por segurança ou desnecessário por burocracia." },
-            { termo: "Validação embutida", definicao: "Verificação de um campo de formulário no momento em que é preenchido, antes do envio completo do formulário." },
-            { termo: "Divulgação progressiva", definicao: "Mostrar informação ou campos adicionais só quando relevantes, em vez de expor tudo de uma vez." },
-          ],
-          topicos: [
-            { titulo: "Analisando abandono por etapa num funil de checkout", descricao: "Usando dados reais de queda para priorizar onde investir esforço de redesenho." },
-            { titulo: "Reduzindo campos de formulário sem perder dados obrigatórios", descricao: "Separando o que é exigido por regulação do que é apenas conveniente para o negócio." },
-            { titulo: "Validação embutida vs. validação só no envio", descricao: "Antecipando o erro para o momento em que ele acontece, não para o final do processo." },
-            { titulo: "Divulgação progressiva de campos e etapas", descricao: "Pedindo informação apenas quando ela se torna relevante para a próxima decisão." },
-            { titulo: "Quando uma confirmação extra protege e quando só atrapalha", descricao: "Calibrando fricção de segurança proporcional ao risco real da ação." },
-            { titulo: "Testes A/B em fluxos transacionais", descricao: "O que é seguro testar num fluxo que envolve dinheiro real e o que exige mais cautela." },
-          ],
-        },
-        {
-          titulo: "Onboarding, KYC e segurança percebida no design",
-          descricao:
-            "Como projetar um fluxo de verificação de identidade que cumpre exigência regulatória sem maximizar abandono, e como comunicar segurança bancária na interface sem gerar ansiedade excessiva.",
-          nivelCognitivo: "AVALIAR",
-          dificuldade: "AVANCADO",
-          cargaHorariaEstimadaMinutos: 270,
-          objetivosAprendizagem: [
-            "Consegue projetar um fluxo de KYC, com captura de documento e prova de vida, que equilibre exigência regulatória com abandono da pessoa usuária.",
-            "Consegue explicar por que uma verificação de identidade malfeita gera tanto risco de fraude quanto perda de clientes legítimos.",
-            "Consegue aplicar padrões visuais que comunicam segurança bancária, como mascaramento de dados e confirmação de sessão, sem gerar ansiedade excessiva.",
-            "Consegue avaliar um fluxo de onboarding existente identificando etapas que poderiam ser adiadas para depois do cadastro inicial.",
-          ],
-          preRequisitos: ["Fluxos transacionais de alta conversão e redução de atrito"],
-          errosComuns: [
-            "Exigir todos os documentos e verificações no primeiro contato, antes da pessoa entender o valor do produto, maximizando o abandono.",
-            "Mostrar o número completo de um documento sensível na tela em vez de mascarar parcialmente, exibindo só os últimos dígitos.",
-            "Tratar a prova de vida como uma etapa técnica qualquer, sem considerar iluminação, acessibilidade e instrução clara para quem nunca fez isso antes.",
-          ],
-          criterioDominio:
-            "A pessoa redesenha um fluxo de KYC de três ou mais etapas, cobrindo dados, documento e prova de vida, que adia o que for adiável, mascara dados sensíveis na interface, e inclui instrução clara e feedback de erro específico para cada etapa de captura.",
-          tiposExercicio: ["PRATICA", "PROJETO", "LEITURA", "QUESTAO"],
-          glossario: [
-            { termo: "KYC (Know Your Customer)", definicao: "Processo regulatório de verificação de identidade que uma instituição financeira deve aplicar antes de oferecer determinados serviços." },
-            { termo: "Prova de vida", definicao: "Verificação de que a pessoa capturada numa selfie ou vídeo está fisicamente presente e não é uma foto ou vídeo reutilizado." },
-            { termo: "Pessoa politicamente exposta", definicao: "Categoria regulatória de pessoa que ocupa ou ocupou cargo público relevante, sujeita a verificação adicional de conformidade." },
-            { termo: "Mascaramento de dados sensíveis", definicao: "Exibição parcial de um dado, como apenas os últimos dígitos, em vez do valor completo, reduzindo exposição sem impedir a identificação pela pessoa titular." },
-          ],
-          topicos: [
-            { titulo: "Etapas típicas de um fluxo de KYC", descricao: "O que cada etapa, de dados cadastrais a prova de vida, exige da pessoa usuária." },
-            { titulo: "Prova de vida: instrução, acessibilidade e taxa de erro", descricao: "Reduzindo falhas de captura causadas por instrução pouco clara, não por tentativa de fraude." },
-            { titulo: "Adiando verificações não essenciais para depois do primeiro valor entregue", descricao: "Sequenciando o onboarding para não exigir tudo antes de mostrar o benefício do produto." },
-            { titulo: "Mascaramento de dados sensíveis na interface", descricao: "Exibindo o suficiente para reconhecimento sem expor o dado completo." },
-            { titulo: "Comunicando segurança sem gerar ansiedade", descricao: "Timeout de sessão e confirmações que tranquilizam em vez de assustar." },
-            { titulo: "Verificação contra listas de restrição e o que isso muda no fluxo", descricao: "Como uma checagem de conformidade em segundo plano afeta os estados que a interface precisa prever." },
-          ],
-        },
-      ],
-    },
-    {
       titulo: "Projetos práticos integradores em produtos fintech",
       descricao:
-        "Consolidar frontend, backend, integrações de pagamento e UX/UI especializado em três projetos completos de fintech, mais um módulo final de observabilidade e conformidade antes de qualquer lançamento em produção.",
+        "Consolidar frontend, backend e integrações de pagamento em três projetos completos de fintech, mais um módulo final de observabilidade e conformidade antes de qualquer lançamento em produção.",
       nivel: "ESPECIALIZACAO",
-      ordem: 4,
+      ordem: 3,
       modulos: [
         {
           titulo: "Projeto: plataforma de microcrédito ponta a ponta",
           descricao:
-            "Planejar e construir a jornada completa de um produto de microcrédito: onboarding com KYC, análise de risco simplificada, máquina de estados da solicitação e telas de acompanhamento do empréstimo.",
+            "Planejar e construir a jornada completa de um produto de microcrédito: onboarding, análise de risco simplificada, máquina de estados da solicitação e telas de acompanhamento do empréstimo.",
           nivelCognitivo: "CRIAR",
           dificuldade: "AVANCADO",
           cargaHorariaEstimadaMinutos: 420,
           objetivosAprendizagem: [
-            "Consegue planejar a jornada completa de um produto de microcrédito, do onboarding com KYC até a liberação e cobrança do valor.",
+            "Consegue planejar a jornada completa de um produto de microcrédito, do onboarding até a liberação e cobrança do valor.",
             "Consegue modelar uma análise de risco simplificada que decide aprovação, valor e taxa de um empréstimo.",
             "Consegue implementar o backend de uma solicitação de crédito com estados explícitos, como solicitado, em análise, aprovado, negado, liberado e quitado.",
             "Consegue projetar as telas de acompanhamento do empréstimo, incluindo parcelas, atraso e quitação antecipada, de forma clara para quem nunca contratou crédito.",
           ],
-          preRequisitos: ["Onboarding, KYC e segurança percebida no design"],
+          preRequisitos: ["Idempotência e confiabilidade em APIs de pagamento"],
           errosComuns: [
             "Modelar o empréstimo como um único registro mutável em vez de uma máquina de estados com transições e histórico auditável.",
             "Aprovar ou negar crédito sem registrar o motivo da decisão, dificultando explicá-la depois, inclusive para exigências regulatórias.",
@@ -822,8 +671,6 @@ export const blueprint: CurriculoBlueprint = {
     "Uma plataforma de microcrédito com máquina de estados de solicitação, cálculo de parcelas e score de risco simplificado (projeto integrador).",
     "Um checkout transparente integrado a um gateway de pagamento, com tokenização direta pelo cliente, idempotência e conciliação com o livro-razão (projeto integrador).",
     "Um dashboard de investimentos e criptoativos com cotações em tempo real, controle de frequência de atualização e avisos de risco proporcionais (projeto integrador).",
-    "Um design system acessível em miniatura, com tokens, cinco componentes documentados e paleta semântica validada por contraste (UX/UI).",
-    "Uma auditoria de acessibilidade seguida de um redesenho de fluxo de checkout com redução de atrito medida pela queda no funil (UX/UI).",
     "Uma API REST em Node.js com modelagem de livro-razão de partidas dobradas e trilha de auditoria completa (backend).",
   ],
 };

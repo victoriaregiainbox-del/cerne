@@ -4,6 +4,7 @@ import * as ingles from "./seeds/ingles";
 import * as enfermagem from "./seeds/enfermagem";
 import * as direitoConstitucional from "./seeds/direito-constitucional";
 import * as marketingDigital from "./seeds/marketing-digital";
+import * as fintechFullstackUxui from "./seeds/fintech-fullstack-uxui";
 
 // Biblioteca curada: currículos completos, escritos e revisados à mão,
 // usados como padrão de qualidade e para os assuntos mais buscados —
@@ -15,6 +16,7 @@ export const CATALOGO_CURADO = [
   enfermagem,
   direitoConstitucional,
   marketingDigital,
+  fintechFullstackUxui,
 ];
 
 export type EntradaCatalogoCurado = (typeof CATALOGO_CURADO)[number];

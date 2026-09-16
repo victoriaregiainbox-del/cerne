@@ -2,6 +2,7 @@ interface NoArvore {
   type?: string;
   text?: string;
   content?: NoArvore[];
+  attrs?: { code?: string };
 }
 
 // Extrai um resumo em texto puro do documento rico (Note.contentJson) pra
@@ -16,6 +17,12 @@ export function extrairTextoPreview(conteudo: unknown, tamanhoMaximo = 180): str
     const noTipado = no as NoArvore;
 
     if (typeof noTipado.text === "string") partes.push(noTipado.text);
+
+    // Bloco de código (CodeMirror): guarda o conteúdo em attrs.code, não em
+    // filhos de texto normais do ProseMirror, então precisa de um caso à parte.
+    if (noTipado.type === "codeMirrorBlock" && typeof noTipado.attrs?.code === "string") {
+      partes.push(noTipado.attrs.code);
+    }
 
     if (Array.isArray(noTipado.content)) {
       for (const filho of noTipado.content) visitar(filho);

@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
+import { CodeMirrorBlock } from "@/components/notes/code-block-node";
 
 export const CONTEUDO_ANOTACAO_VAZIA: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -37,7 +38,11 @@ interface RichTextEditorProps {
 // componente com editavel=false em vez de um renderizador em separado.
 export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, className }: RichTextEditorProps) {
   const editor = useEditor({
-    extensions: [StarterKit],
+    // O codeBlock padrão do StarterKit continua ativo (não desabilitado) só
+    // para que anotações antigas que já tenham um bloco desse tipo salvo
+    // continuem abrindo normalmente — o botão da barra de ferramentas, porém,
+    // agora sempre insere o novo CodeMirrorBlock, com editor de verdade.
+    extensions: [StarterKit, CodeMirrorBlock],
     content: conteudoInicial ?? CONTEUDO_ANOTACAO_VAZIA,
     editable: editavel,
     immediatelyRender: false,
@@ -169,9 +174,15 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <Quote className="h-4 w-4" />
       </BotaoFormato>
       <BotaoFormato
-        rotulo="Bloco de código"
-        ativo={editor.isActive("codeBlock")}
-        aoClicar={() => editor.chain().focus().toggleCodeBlock().run()}
+        rotulo="Inserir bloco de código"
+        ativo={editor.isActive("codeMirrorBlock")}
+        aoClicar={() =>
+          editor
+            .chain()
+            .focus()
+            .insertContent({ type: "codeMirrorBlock", attrs: { code: "", language: "javascript" } })
+            .run()
+        }
       >
         <Code2 className="h-4 w-4" />
       </BotaoFormato>

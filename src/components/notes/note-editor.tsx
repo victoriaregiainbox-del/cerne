@@ -74,12 +74,23 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial }: NoteEdi
       )
     );
 
+    // Reconstrói o JSON do editor como um objeto realmente puro logo antes de
+    // cruzar a fronteira da Server Action: um bloco de código inserido via
+    // insertContent() (o novo CodeMirrorBlock) faz o Next travar com "Cannot
+    // access toStringTag on the server... temporary client reference" mesmo
+    // com um payload que já é JSON válido — Prisma aceita o mesmo objeto sem
+    // problema quando chamado direto, então o problema é só na travessia
+    // cliente→Server Action, não no formato dos dados. Um round-trip por
+    // JSON garante um grafo de objetos 100% novo, sem qualquer referência
+    // que o React possa tentar tratar como "temporary reference".
+    const conteudoPuro = JSON.parse(JSON.stringify(conteudo)) as JSONContent;
+
     iniciarSalvar(async () => {
       try {
         if (ehNova) {
           const criada = await criarAnotacaoAction({
             titulo: titulo.trim(),
-            conteudo,
+            conteudo: conteudoPuro,
             topicId: topicId || undefined,
             tags,
           });
@@ -87,7 +98,7 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial }: NoteEdi
         } else {
           await atualizarAnotacaoAction(anotacaoInicial!.id, {
             titulo: titulo.trim(),
-            conteudo,
+            conteudo: conteudoPuro,
             topicId: topicId || null,
             tags,
           });

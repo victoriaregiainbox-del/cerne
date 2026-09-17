@@ -10,6 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Dialog, DialogTrigger, DialogContent } from "@/components/ui/dialog";
 import { Input, Label, ErrorText } from "@/components/ui/input";
+import { SELECT_VAZIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { corDaTrilha } from "@/components/tracks/track-badge-color";
 import { criarMetaAction, listarMetasAction, removerMetaAction } from "@/lib/planning/actions";
 import { ROTULO_METRICA_META, ROTULO_PERIODO_META, formatarValorMeta } from "@/components/planning/rotulos";
@@ -169,29 +170,29 @@ function NovaMetaDialog({ trilhas, onCriada }: { trilhas: Trilha[]; onCriada: ()
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="meta-periodo">Período</Label>
-              <select
-                id="meta-periodo"
-                value={period}
-                onChange={(event) => setPeriod(event.target.value as typeof period)}
-                className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
-              >
-                <option value="DIARIA">Diária</option>
-                <option value="SEMANAL">Semanal</option>
-                <option value="MENSAL">Mensal</option>
-              </select>
+              <Select value={period} onValueChange={(valor) => setPeriod(valor as typeof period)}>
+                <SelectTrigger id="meta-periodo">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="DIARIA">Diária</SelectItem>
+                  <SelectItem value="SEMANAL">Semanal</SelectItem>
+                  <SelectItem value="MENSAL">Mensal</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="meta-metrica">Métrica</Label>
-              <select
-                id="meta-metrica"
-                value={metric}
-                onChange={(event) => setMetric(event.target.value as typeof metric)}
-                className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
-              >
-                <option value="TEMPO_MINUTOS">Tempo de estudo</option>
-                <option value="TOPICOS">Tópicos concluídos</option>
-                <option value="QUESTOES">Questões respondidas</option>
-              </select>
+              <Select value={metric} onValueChange={(valor) => setMetric(valor as typeof metric)}>
+                <SelectTrigger id="meta-metrica">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="TEMPO_MINUTOS">Tempo de estudo</SelectItem>
+                  <SelectItem value="TOPICOS">Tópicos concluídos</SelectItem>
+                  <SelectItem value="QUESTOES">Questões respondidas</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -211,19 +212,22 @@ function NovaMetaDialog({ trilhas, onCriada }: { trilhas: Trilha[]; onCriada: ()
           {trilhas.length > 0 ? (
             <div className="space-y-1.5">
               <Label htmlFor="meta-trilha">Trilha (opcional)</Label>
-              <select
-                id="meta-trilha"
-                value={trackId}
-                onChange={(event) => setTrackId(event.target.value)}
-                className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
+              <Select
+                value={trackId || SELECT_VAZIO}
+                onValueChange={(valor) => setTrackId(valor === SELECT_VAZIO ? "" : valor)}
               >
-                <option value="">Todas as trilhas</option>
-                {trilhas.map((trilha) => (
-                  <option key={trilha.id} value={trilha.id}>
-                    {trilha.title}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="meta-trilha">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={SELECT_VAZIO}>Todas as trilhas</SelectItem>
+                  {trilhas.map((trilha) => (
+                    <SelectItem key={trilha.id} value={trilha.id}>
+                      {trilha.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           ) : null}
 

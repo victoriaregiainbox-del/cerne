@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, ErrorText, HelperText } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogTrigger, DialogContent } from "@/components/ui/dialog";
+import { SELECT_VAZIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ROTULO_DIFICULDADE } from "./rotulos";
 import { criarSimuladoAction } from "@/lib/quizzes/actions";
 
@@ -86,19 +87,22 @@ export function NovoSimuladoForm({
 
           <div className="space-y-1.5">
             <Label htmlFor="dificuldade-simulado">Dificuldade (opcional)</Label>
-            <select
-              id="dificuldade-simulado"
-              value={dificuldade}
-              onChange={(event) => setDificuldade(event.target.value)}
-              className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
+            <Select
+              value={dificuldade || SELECT_VAZIO}
+              onValueChange={(valor) => setDificuldade(valor === SELECT_VAZIO ? "" : valor)}
             >
-              <option value="">Todas as dificuldades</option>
-              {DIFICULDADES.map((d) => (
-                <option key={d} value={d}>
-                  {ROTULO_DIFICULDADE[d]}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger id="dificuldade-simulado">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SELECT_VAZIO}>Todas as dificuldades</SelectItem>
+                {DIFICULDADES.map((d) => (
+                  <SelectItem key={d} value={d}>
+                    {ROTULO_DIFICULDADE[d]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
           {modulos.length > 0 ? (

@@ -1,14 +1,15 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Save, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, Loader2, Pencil, Trash2 } from "lucide-react";
 import type { JSONContent } from "@tiptap/react";
 
 import { Button } from "@/components/ui/button";
-import { Input, Label, ErrorText, HelperText } from "@/components/ui/input";
+import { Input, Label, HelperText } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { RichTextEditor, CONTEUDO_ANOTACAO_VAZIA } from "@/components/notes/rich-text-editor";
+import { SELECT_VAZIO, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { atualizarAnotacaoAction, criarAnotacaoAction, removerAnotacaoAction } from "@/lib/notes/actions";
 import type { listarTrilhasParaVinculo, obterAnotacao } from "@/lib/notes/service";
 
@@ -21,16 +22,58 @@ interface NoteEditorProps {
   topicIdInicial?: string;
 }
 
+type StatusSalvamento = "ocioso" | "salvando" | "salvo" | "erro";
+
+interface RascunhoAnotacao {
+  titulo: string;
+  conteudo: JSONContent;
+  tagsTexto: string;
+  topicId: string;
+}
+
+// Tempo de espera depois da última tecla antes de salvar — rápido o
+// suficiente pra não parecer "atrasado", devagar o suficiente pra não
+// disparar uma requisição por caractere digitado.
+const ATRASO_AUTOSAVE_MS = 800;
+
+function extrairTags(tagsTexto: string): string[] {
+  return Array.from(
+    new Set(
+      tagsTexto
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter(Boolean)
+    )
+  );
+}
+
+// Reconstrói o JSON do editor como um objeto realmente puro logo antes de
+// cruzar a fronteira da Server Action: um bloco de código inserido via
+// insertContent() (o CodeMirrorBlock) faz o Next travar com "Cannot access
+// toStringTag on the server... temporary client reference" mesmo com um
+// payload que já é JSON válido — Prisma aceita o mesmo objeto sem problema
+// quando chamado direto, então o problema é só na travessia
+// cliente→Server Action, não no formato dos dados. Um round-trip por JSON
+// garante um grafo de objetos 100% novo, sem qualquer referência que o React
+// possa tentar tratar como "temporary reference" (ver DECISOES.md).
+function paraJsonPuro(conteudo: JSONContent): JSONContent {
+  return JSON.parse(JSON.stringify(conteudo)) as JSONContent;
+}
+
 // Um único componente cobre a criação, a visualização e a edição de uma
 // anotação: a visualização usa o mesmo RichTextEditor em modo não-editável
 // (editavel=false), lendo o mesmo JSON que a edição escreve — evita um
 // segundo renderizador só para o modo leitura.
+//
+// Salvamento automático (sem botão "Salvar"): qualquer mudança em título,
+// conteúdo, tags ou tópico reagenda um único disparo com debounce — nunca uma
+// requisição por tecla. Uma nota nova só é criada de verdade quando ganha um
+// título (mesma regra que já existia na validação manual); a partir daí,
+// toda mudança futura vira atualização na mesma anotação.
 export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial }: NoteEditorProps) {
   const router = useRouter();
   const ehNova = !anotacaoInicial;
   const [editando, setEditando] = useState(ehNova);
-  const [salvando, iniciarSalvar] = useTransition();
-  const [erro, setErro] = useState<string | null>(null);
 
   const [titulo, setTitulo] = useState(anotacaoInicial?.title ?? "");
   const [conteudo, setConteudo] = useState<JSONContent>(
@@ -38,6 +81,42 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial }: NoteEdi
   );
   const [tagsTexto, setTagsTexto] = useState((anotacaoInicial?.tags ?? []).join(", "));
   const [topicId, setTopicId] = useState<string>(anotacaoInicial?.topicId ?? topicIdInicial ?? "");
+
+  const [anotacaoId, setAnotacaoId] = useState<string | null>(anotacaoInicial?.id ?? null);
+  const [status, setStatus] = useState<StatusSalvamento>("ocioso");
+  const [erro, setErro] = useState<string | null>(null);
+  const [ultimoSalvamentoEm, setUltimoSalvamentoEm] = useState<Date | null>(
+    anotacaoInicial ? new Date(anotacaoInicial.updatedAt) : null
+  );
+
+  // Espelho em ref do id: o motor de salvamento (useCallback estável, sem
+  // depender de re-render) precisa sempre do valor mais recente — o estado
+  // acima existe só para reagir na renderização (ex.: trocar de "criando"
+  // para "editando uma existente").
+  const anotacaoIdRef = useRef(anotacaoId);
+  const emSalvamentoRef = useRef(false);
+  const pendenteRef = useRef<RascunhoAnotacao | null>(null);
+  const temAlteracoesPendentesRef = useRef(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ignorarProximaMudancaRef = useRef(true);
+  const rascunhoAtualRef = useRef<RascunhoAnotacao>({ titulo, conteudo, tagsTexto, topicId });
+  // Último rascunho realmente confirmado pelo servidor — usado só pra evitar
+  // sair da edição mostrando um título em branco que nunca chegou a ser
+  // salvo (ver concluirEdicao).
+  const ultimoSalvoRef = useRef<RascunhoAnotacao | null>(
+    anotacaoInicial
+      ? {
+          titulo: anotacaoInicial.title,
+          conteudo: anotacaoInicial.contentJson as JSONContent,
+          tagsTexto: (anotacaoInicial.tags ?? []).join(", "),
+          topicId: anotacaoInicial.topicId ?? "",
+        }
+      : null
+  );
+
+  useEffect(() => {
+    rascunhoAtualRef.current = { titulo, conteudo, tagsTexto, topicId };
+  });
 
   const topicosDisponiveis = useMemo(
     () =>
@@ -55,92 +134,192 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial }: NoteEdi
     [trilhas]
   );
 
-  const rotuloTopicoAtual = anotacaoInicial?.topic
-    ? `${anotacaoInicial.topic.module.title} › ${anotacaoInicial.topic.title}`
-    : null;
+  const rotuloTopicoAtual = useMemo(() => {
+    if (!topicId) return null;
+    for (const { topicos } of topicosDisponiveis) {
+      const encontrado = topicos.find((topico) => topico.id === topicId);
+      if (encontrado) return encontrado.rotulo;
+    }
+    return anotacaoInicial?.topic && anotacaoInicial.topicId === topicId
+      ? `${anotacaoInicial.topic.module.title} › ${anotacaoInicial.topic.title}`
+      : null;
+  }, [topicId, topicosDisponiveis, anotacaoInicial]);
 
-  function validarESalvar() {
-    if (!titulo.trim()) {
-      setErro("Dê um título para a anotação.");
+  // Loop em vez de recursão (chamar a própria função por dentro do finally):
+  // o React Compiler não consegue preservar a memoização de um useCallback
+  // que referencia a si mesmo — funcionalmente equivalente (processa o
+  // rascunho atual, depois verifica se chegou um mais novo enquanto a
+  // requisição estava em trânsito, repete até não sobrar nenhum).
+  const executarSalvamento = useCallback(async (rascunhoInicial: RascunhoAnotacao) => {
+    if (emSalvamentoRef.current) {
+      pendenteRef.current = rascunhoInicial; // só a versão mais recente importa — nunca enfileira mais de uma
       return;
     }
-    setErro(null);
-    const tags = Array.from(
-      new Set(
-        tagsTexto
-          .split(",")
-          .map((tag) => tag.trim())
-          .filter(Boolean)
-      )
-    );
 
-    // Reconstrói o JSON do editor como um objeto realmente puro logo antes de
-    // cruzar a fronteira da Server Action: um bloco de código inserido via
-    // insertContent() (o novo CodeMirrorBlock) faz o Next travar com "Cannot
-    // access toStringTag on the server... temporary client reference" mesmo
-    // com um payload que já é JSON válido — Prisma aceita o mesmo objeto sem
-    // problema quando chamado direto, então o problema é só na travessia
-    // cliente→Server Action, não no formato dos dados. Um round-trip por
-    // JSON garante um grafo de objetos 100% novo, sem qualquer referência
-    // que o React possa tentar tratar como "temporary reference".
-    const conteudoPuro = JSON.parse(JSON.stringify(conteudo)) as JSONContent;
+    emSalvamentoRef.current = true;
+    let proximo: RascunhoAnotacao | null = rascunhoInicial;
 
-    iniciarSalvar(async () => {
-      try {
-        if (ehNova) {
-          const criada = await criarAnotacaoAction({
-            titulo: titulo.trim(),
-            conteudo: conteudoPuro,
-            topicId: topicId || undefined,
-            tags,
-          });
-          router.push(`/anotacoes/${criada.id}`);
-        } else {
-          await atualizarAnotacaoAction(anotacaoInicial!.id, {
-            titulo: titulo.trim(),
-            conteudo: conteudoPuro,
-            topicId: topicId || null,
-            tags,
-          });
-          setEditando(false);
-          router.refresh();
+    while (proximo) {
+      const rascunho = proximo;
+      proximo = null;
+
+      const tituloLimpo = rascunho.titulo.trim();
+      if (tituloLimpo) {
+        setStatus("salvando");
+        setErro(null);
+
+        const tags = extrairTags(rascunho.tagsTexto);
+        const conteudoPuro = paraJsonPuro(rascunho.conteudo);
+
+        try {
+          if (!anotacaoIdRef.current) {
+            const criada = await criarAnotacaoAction({
+              titulo: tituloLimpo,
+              conteudo: conteudoPuro,
+              topicId: rascunho.topicId || undefined,
+              tags,
+            });
+            anotacaoIdRef.current = criada.id;
+            setAnotacaoId(criada.id);
+            // Deliberadamente NÃO mexe na URL aqui (nem com router.replace,
+            // nem com history.replaceState direto): bug real encontrado ao
+            // testar — mudar a URL no meio da digitação faz o próprio Next
+            // atualizar o cache de rota da Server Action seguinte para o
+            // endereço novo, que é a rota /anotacoes/[id] (uma página
+            // diferente, que busca a anotação pronta no servidor e renderiza
+            // em modo leitura) — resultado: o formulário era substituído pela
+            // tela de leitura no meio da digitação, sem nenhum clique. A URL
+            // só muda de verdade quando a edição termina (concluirEdicao),
+            // que já navega para /anotacoes/{id} nesse momento.
+          } else {
+            await atualizarAnotacaoAction(anotacaoIdRef.current, {
+              titulo: tituloLimpo,
+              conteudo: conteudoPuro,
+              topicId: rascunho.topicId || null,
+              tags,
+            });
+          }
+          temAlteracoesPendentesRef.current = false;
+          ultimoSalvoRef.current = rascunho;
+          setStatus("salvo");
+          setUltimoSalvamentoEm(new Date());
+        } catch (erroSalvar) {
+          setStatus("erro");
+          setErro(erroSalvar instanceof Error ? erroSalvar.message : "Não foi possível salvar automaticamente.");
         }
-      } catch (erroSalvar) {
-        setErro(erroSalvar instanceof Error ? erroSalvar.message : "Não foi possível salvar a anotação.");
       }
-    });
+
+      if (pendenteRef.current) {
+        proximo = pendenteRef.current;
+        pendenteRef.current = null;
+      }
+    }
+
+    emSalvamentoRef.current = false;
+  }, []);
+
+  const flushAgora = useCallback(() => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    executarSalvamento(rascunhoAtualRef.current);
+  }, [executarSalvamento]);
+
+  // Autosave com debounce: qualquer mudança em título, conteúdo, tags ou
+  // tópico reagenda um único disparo adiante. A primeira execução depois de
+  // entrar em modo de edição (montagem de uma nota nova, ou clicar em
+  // "Editar" numa existente) é ignorada de propósito — nada mudou de
+  // verdade ainda, só o modo mudou.
+  useEffect(() => {
+    if (!editando) return;
+    if (ignorarProximaMudancaRef.current) {
+      ignorarProximaMudancaRef.current = false;
+      return;
+    }
+    temAlteracoesPendentesRef.current = true;
+    setStatus((atual) => (atual === "erro" ? atual : "ocioso"));
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      executarSalvamento({ titulo, conteudo, tagsTexto, topicId });
+    }, ATRASO_AUTOSAVE_MS);
+
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- executarSalvamento é estável (useCallback sem dependências)
+  }, [titulo, conteudo, tagsTexto, topicId, editando]);
+
+  // Avisa antes de fechar a aba/janela se ainda houver algo não confirmado
+  // pelo servidor (debounce ainda não disparou, ou a requisição está em
+  // trânsito).
+  useEffect(() => {
+    function aoTentarFechar(evento: BeforeUnloadEvent) {
+      if (!temAlteracoesPendentesRef.current) return;
+      evento.preventDefault();
+      evento.returnValue = "";
+    }
+    window.addEventListener("beforeunload", aoTentarFechar);
+    return () => window.removeEventListener("beforeunload", aoTentarFechar);
+  }, []);
+
+  // Ao sair da tela por navegação interna (não fecha a aba, então
+  // beforeunload não dispara), tenta salvar o que ainda estiver pendente —
+  // lê sempre o rascunho mais recente via ref, nunca o da primeira
+  // renderização.
+  useEffect(() => {
+    return () => {
+      if (temAlteracoesPendentesRef.current && !emSalvamentoRef.current) {
+        executarSalvamento(rascunhoAtualRef.current);
+      }
+    };
+  }, [executarSalvamento]);
+
+  function iniciarEdicao() {
+    ignorarProximaMudancaRef.current = true;
+    setEditando(true);
   }
 
-  function cancelar() {
-    if (ehNova) {
-      router.push("/anotacoes");
+  function concluirEdicao() {
+    // Título ficou em branco sem nunca ter sido salvo assim (o autosave
+    // recusa título vazio) — volta pro último estado que o servidor
+    // realmente tem, em vez de sair mostrando um rascunho que não existe lá.
+    if (!titulo.trim() && ultimoSalvoRef.current) {
+      setTitulo(ultimoSalvoRef.current.titulo);
+      setConteudo(ultimoSalvoRef.current.conteudo);
+      setTagsTexto(ultimoSalvoRef.current.tagsTexto);
+      setTopicId(ultimoSalvoRef.current.topicId);
+      setEditando(false);
       return;
     }
-    setTitulo(anotacaoInicial!.title);
-    setConteudo(anotacaoInicial!.contentJson as JSONContent);
-    setTagsTexto((anotacaoInicial!.tags ?? []).join(", "));
-    setTopicId(anotacaoInicial!.topicId ?? "");
-    setErro(null);
+
+    flushAgora();
+    if (ehNova) {
+      router.push(anotacaoIdRef.current ? `/anotacoes/${anotacaoIdRef.current}` : "/anotacoes");
+      return;
+    }
     setEditando(false);
   }
 
   async function excluir() {
-    if (!anotacaoInicial) return;
-    if (!window.confirm(`Excluir a anotação "${anotacaoInicial.title}" para sempre? Isso não pode ser desfeito.`)) return;
-    await removerAnotacaoAction(anotacaoInicial.id);
+    const id = anotacaoIdRef.current;
+    if (!id) return;
+    if (!window.confirm(`Excluir a anotação "${titulo}" para sempre? Isso não pode ser desfeito.`)) return;
+    await removerAnotacaoAction(id);
     router.push("/anotacoes");
   }
 
-  if (!editando && anotacaoInicial) {
+  if (!editando && anotacaoId) {
+    const tags = extrairTags(tagsTexto);
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold text-fg">{anotacaoInicial.title}</h1>
+            <h1 className="text-2xl font-semibold text-fg">{titulo}</h1>
             {rotuloTopicoAtual ? <p className="mt-1 text-sm text-fg-muted">{rotuloTopicoAtual}</p> : null}
           </div>
           <div className="flex shrink-0 gap-2">
-            <Button variante="secundaria" tamanho="sm" onClick={() => setEditando(true)}>
+            <Button variante="secundaria" tamanho="sm" onClick={iniciarEdicao}>
               <Pencil className="h-4 w-4" /> Editar
             </Button>
             <Button variante="perigo" tamanho="sm" onClick={excluir}>
@@ -149,9 +328,9 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial }: NoteEdi
           </div>
         </div>
 
-        {anotacaoInicial.tags.length > 0 ? (
+        {tags.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
-            {anotacaoInicial.tags.map((tag) => (
+            {tags.map((tag) => (
               <Badge key={tag} tom="neutro">
                 {tag}
               </Badge>
@@ -159,17 +338,24 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial }: NoteEdi
           </div>
         ) : null}
 
-        <RichTextEditor conteudoInicial={anotacaoInicial.contentJson as JSONContent} editavel={false} />
+        <RichTextEditor conteudoInicial={conteudo} editavel={false} />
 
-        <p className="text-xs text-fg-subtle">
-          Atualizada em {new Date(anotacaoInicial.updatedAt).toLocaleString("pt-BR")}
-        </p>
+        {ultimoSalvamentoEm ? (
+          <p className="text-xs text-fg-subtle">
+            Salva automaticamente às{" "}
+            {ultimoSalvamentoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+          </p>
+        ) : null}
       </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-end">
+        <IndicadorDeSalvamento status={status} ultimoSalvamentoEm={ultimoSalvamentoEm} erro={erro} onTentarNovamente={flushAgora} />
+      </div>
+
       <div className="space-y-1.5">
         <Label htmlFor="titulo-anotacao">Título</Label>
         <Input
@@ -177,32 +363,38 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial }: NoteEdi
           autoFocus={ehNova}
           value={titulo}
           onChange={(event) => setTitulo(event.target.value)}
+          onBlur={flushAgora}
           placeholder="Ex.: Resumo de funções em Python"
         />
+        {!titulo.trim() ? <HelperText>Dê um título para começar a salvar automaticamente.</HelperText> : null}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="topico-anotacao">Tópico vinculado (opcional)</Label>
-          <select
-            id="topico-anotacao"
-            value={topicId}
-            onChange={(event) => setTopicId(event.target.value)}
-            className="h-10 w-full rounded-lg border border-border-strong bg-surface px-3 text-sm text-fg outline-none focus:border-primary focus:ring-2 focus:ring-primary-soft-bg"
+          <Select
+            value={topicId || SELECT_VAZIO}
+            onValueChange={(valor) => setTopicId(valor === SELECT_VAZIO ? "" : valor)}
           >
-            <option value="">Nenhum (anotação avulsa)</option>
-            {topicosDisponiveis.map(({ trilha, topicos }) =>
-              topicos.length > 0 ? (
-                <optgroup key={trilha.id} label={trilha.title}>
-                  {topicos.map((topico) => (
-                    <option key={topico.id} value={topico.id}>
-                      {topico.rotulo}
-                    </option>
-                  ))}
-                </optgroup>
-              ) : null
-            )}
-          </select>
+            <SelectTrigger id="topico-anotacao">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={SELECT_VAZIO}>Nenhum (anotação avulsa)</SelectItem>
+              {topicosDisponiveis.map(({ trilha, topicos }) =>
+                topicos.length > 0 ? (
+                  <SelectGroup key={trilha.id}>
+                    <SelectLabel>{trilha.title}</SelectLabel>
+                    {topicos.map((topico) => (
+                      <SelectItem key={topico.id} value={topico.id}>
+                        {topico.rotulo}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ) : null
+              )}
+            </SelectContent>
+          </Select>
           <HelperText>Vincular a um tópico ajuda a encontrar a anotação a partir da trilha.</HelperText>
         </div>
 
@@ -212,6 +404,7 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial }: NoteEdi
             id="tags-anotacao"
             value={tagsTexto}
             onChange={(event) => setTagsTexto(event.target.value)}
+            onBlur={flushAgora}
             placeholder="Ex.: prova, revisar, dúvida"
           />
         </div>
@@ -219,19 +412,56 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial }: NoteEdi
 
       <div className="space-y-1.5">
         <Label>Conteúdo</Label>
-        <RichTextEditor conteudoInicial={conteudo} editavel onMudar={setConteudo} />
+        <RichTextEditor conteudoInicial={conteudo} editavel onMudar={setConteudo} onSairDoFoco={flushAgora} />
       </div>
 
-      {erro ? <ErrorText>{erro}</ErrorText> : null}
-
       <div className="flex gap-2">
-        <Button onClick={validarESalvar} disabled={salvando}>
-          <Save className="h-4 w-4" /> {salvando ? "Salvando..." : "Salvar anotação"}
-        </Button>
-        <Button variante="fantasma" onClick={cancelar} disabled={salvando}>
-          <X className="h-4 w-4" /> Cancelar
+        <Button variante="fantasma" onClick={concluirEdicao}>
+          {ehNova ? "Concluir e voltar para anotações" : "Concluir edição"}
         </Button>
       </div>
     </div>
   );
+}
+
+function IndicadorDeSalvamento({
+  status,
+  ultimoSalvamentoEm,
+  erro,
+  onTentarNovamente,
+}: {
+  status: StatusSalvamento;
+  ultimoSalvamentoEm: Date | null;
+  erro: string | null;
+  onTentarNovamente: () => void;
+}) {
+  if (status === "salvando") {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs text-fg-muted">
+        <Loader2 className="h-3.5 w-3.5 animate-spin" /> Salvando...
+      </span>
+    );
+  }
+
+  if (status === "erro") {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs text-danger">
+        <AlertTriangle className="h-3.5 w-3.5" /> {erro ?? "Erro ao salvar"}
+        <button type="button" onClick={onTentarNovamente} className="font-medium underline underline-offset-2 hover:text-danger-soft-fg">
+          Tentar novamente
+        </button>
+      </span>
+    );
+  }
+
+  if (status === "salvo" && ultimoSalvamentoEm) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs text-success">
+        <Check className="h-3.5 w-3.5" /> Salvo às{" "}
+        {ultimoSalvamentoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
+      </span>
+    );
+  }
+
+  return null;
 }

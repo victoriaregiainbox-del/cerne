@@ -3,6 +3,7 @@
 import { Circle, BookOpen, CheckCircle2, RotateCcw, Award } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export type TopicStatus = "NAO_INICIADO" | "ESTUDANDO" | "CONCLUIDO" | "PRECISA_REVISAR" | "DOMINADO";
 
@@ -29,19 +30,24 @@ export function TopicStatusSelect({
   return (
     <div className={cn("inline-flex items-center gap-1.5", atual.classe)}>
       <IconeAtual className="h-4 w-4 shrink-0" />
-      <select
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value as TopicStatus)}
-        aria-label="Status do tópico"
-        className="rounded-md border border-border-strong bg-surface py-1 pl-2 pr-6 text-xs font-medium text-inherit outline-none focus:border-primary"
-      >
-        {OPCOES.map((opcao) => (
-          <option key={opcao.valor} value={opcao.valor} className="text-fg">
-            {opcao.rotulo}
-          </option>
-        ))}
-      </select>
+      <Select value={value} disabled={disabled} onValueChange={(valor) => onChange(valor as TopicStatus)}>
+        <SelectTrigger
+          className="h-auto w-auto gap-1 rounded-md border-border-strong py-1 pl-2 pr-1.5 text-xs font-medium text-inherit"
+          aria-label="Status do tópico"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {OPCOES.map((opcao) => (
+            <SelectItem key={opcao.valor} value={opcao.valor}>
+              <span className={cn("inline-flex items-center gap-1.5", opcao.classe)}>
+                <opcao.Icone className="h-3.5 w-3.5 shrink-0" />
+                {opcao.rotulo}
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }

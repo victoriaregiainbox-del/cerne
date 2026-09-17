@@ -7,6 +7,7 @@ import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Dialog, DialogTrigger, DialogContent } from "@/components/ui/dialog";
+import { SELECT_VAZIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { criarBaralhoAction } from "@/lib/flashcards/actions";
 
 export function NovoBaralhoBotao({
@@ -58,19 +59,22 @@ export function NovoBaralhoBotao({
           {modulos.length > 0 ? (
             <div className="space-y-1.5">
               <Label htmlFor="modulo-baralho">Vincular a um módulo (opcional)</Label>
-              <select
-                id="modulo-baralho"
-                value={moduleId}
-                onChange={(event) => setModuleId(event.target.value)}
-                className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
+              <Select
+                value={moduleId || SELECT_VAZIO}
+                onValueChange={(valor) => setModuleId(valor === SELECT_VAZIO ? "" : valor)}
               >
-                <option value="">Nenhum módulo específico</option>
-                {modulos.map((modulo) => (
-                  <option key={modulo.id} value={modulo.id}>
-                    {modulo.title}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="modulo-baralho">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={SELECT_VAZIO}>Nenhum módulo específico</SelectItem>
+                  {modulos.map((modulo) => (
+                    <SelectItem key={modulo.id} value={modulo.id}>
+                      {modulo.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           ) : null}
 

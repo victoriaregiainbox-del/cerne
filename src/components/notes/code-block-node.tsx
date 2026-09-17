@@ -11,6 +11,7 @@ import { closeBrackets, closeBracketsKeymap, autocompletion, completeFromList, c
 import { oneDark } from "@codemirror/theme-one-dark";
 
 import { useTheme } from "@/components/providers/theme-provider";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   LINGUAGENS_BLOCO_CODIGO,
   carregarLinguagem,
@@ -116,18 +117,21 @@ function CodeBlockNodeView({ node, updateAttributes, editor, deleteNode }: NodeV
     >
       {editor.isEditable ? (
         <div className="flex items-center justify-between border-b border-border bg-bg-subtle px-2 py-1">
-          <select
-            value={linguagem}
-            onChange={(evento) => updateAttributes({ language: evento.target.value })}
-            contentEditable={false}
-            className="rounded border border-transparent bg-transparent px-1.5 py-0.5 text-xs text-fg-muted outline-none hover:border-border-strong focus:border-primary"
-          >
-            {LINGUAGENS_BLOCO_CODIGO.map((opcao) => (
-              <option key={opcao.id} value={opcao.id}>
-                {opcao.rotulo}
-              </option>
-            ))}
-          </select>
+          <Select value={linguagem} onValueChange={(valor) => updateAttributes({ language: valor })}>
+            <SelectTrigger
+              className="h-7 w-auto gap-1 border-transparent bg-transparent px-1.5 py-0.5 text-xs text-fg-muted hover:border-border-strong"
+              aria-label="Linguagem do bloco de código"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {LINGUAGENS_BLOCO_CODIGO.map((opcao) => (
+                <SelectItem key={opcao.id} value={opcao.id}>
+                  {opcao.rotulo}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <button
             type="button"
             onClick={() => deleteNode()}

@@ -1,0 +1,287 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Highlighter, Check, X } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip } from "@/components/ui/tooltip";
+import { cn } from "@/lib/cn";
+import { hexParaHsv, hexParaRgba, hexValido, hsvParaHex, normalizarHex, type HSV } from "@/lib/design/color";
+
+const ALFA_DESTAQUE = 0.35;
+const CHAVE_RECENTES = "cerne-cores-destaque-recentes";
+const MAX_RECENTES = 6;
+
+// Cores rápidas pedidas — já em rgba com a mesma transparência do restante do
+// sistema, calibradas para se manterem legíveis tanto no tema claro quanto no
+// escuro do Cerne (texto herda a cor do parágrafo; uma camada opaca apagaria
+// o contraste num dos dois temas).
+const CORES_RAPIDAS = [
+  { rotulo: "Roxo", hex: "#a855f7" },
+  { rotulo: "Azul claro", hex: "#38bdf8" },
+  { rotulo: "Rosa", hex: "#f472b6" },
+] as const;
+
+function lerRecentes(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const bruto = window.localStorage.getItem(CHAVE_RECENTES);
+    const lista = bruto ? JSON.parse(bruto) : [];
+    return Array.isArray(lista) ? lista.filter((item): item is string => typeof item === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function salvarRecente(hex: string) {
+  try {
+    const atuais = lerRecentes().filter((cor) => cor !== hex);
+    window.localStorage.setItem(CHAVE_RECENTES, JSON.stringify([hex, ...atuais].slice(0, MAX_RECENTES)));
+  } catch {
+    // localStorage indisponível (modo privado etc.) — a cor ainda é aplicada,
+    // só não fica lembrada da próxima vez.
+  }
+}
+
+// Quadrado de saturação/brilho + barra de matiz, construído só com CSS
+// (gradientes) e eventos de ponteiro — nenhuma dependência nova, e evita
+// completamente o <input type="color"> nativo (abriria o seletor do SO).
+function QuadradoSaturacaoBrilho({ hsv, onMudar }: { hsv: HSV; onMudar: (parcial: Partial<HSV>) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  function aoArrastar(event: React.PointerEvent<HTMLDivElement>) {
+    const alvo = ref.current;
+    if (!alvo) return;
+    alvo.setPointerCapture(event.pointerId);
+
+    function atualizar(clientX: number, clientY: number) {
+      const retangulo = alvo!.getBoundingClientRect();
+      const x = Math.min(1, Math.max(0, (clientX - retangulo.left) / retangulo.width));
+      const y = Math.min(1, Math.max(0, (clientY - retangulo.top) / retangulo.height));
+      onMudar({ s: x * 100, v: (1 - y) * 100 });
+    }
+
+    atualizar(event.clientX, event.clientY);
+
+    function aoMover(moverEvento: PointerEvent) {
+      atualizar(moverEvento.clientX, moverEvento.clientY);
+    }
+    function aoSoltar() {
+      window.removeEventListener("pointermove", aoMover);
+      window.removeEventListener("pointerup", aoSoltar);
+    }
+    window.addEventListener("pointermove", aoMover);
+    window.addEventListener("pointerup", aoSoltar);
+  }
+
+  return (
+    <div
+      ref={ref}
+      onPointerDown={aoArrastar}
+      className="relative h-32 w-full cursor-crosshair touch-none rounded-lg"
+      style={{
+        backgroundColor: `hsl(${hsv.h}, 100%, 50%)`,
+        backgroundImage: "linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent)",
+      }}
+    >
+      <div
+        className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.4)]"
+        style={{ left: `${hsv.s}%`, bottom: `${hsv.v}%` }}
+      />
+    </div>
+  );
+}
+
+function BarraDeMatiz({ hue, onMudar }: { hue: number; onMudar: (hue: number) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  function aoArrastar(event: React.PointerEvent<HTMLDivElement>) {
+    const alvo = ref.current;
+    if (!alvo) return;
+    alvo.setPointerCapture(event.pointerId);
+
+    function atualizar(clientX: number) {
+      const retangulo = alvo!.getBoundingClientRect();
+      const x = Math.min(1, Math.max(0, (clientX - retangulo.left) / retangulo.width));
+      onMudar(x * 360);
+    }
+
+    atualizar(event.clientX);
+
+    function aoMover(moverEvento: PointerEvent) {
+      atualizar(moverEvento.clientX);
+    }
+    function aoSoltar() {
+      window.removeEventListener("pointermove", aoMover);
+      window.removeEventListener("pointerup", aoSoltar);
+    }
+    window.addEventListener("pointermove", aoMover);
+    window.addEventListener("pointerup", aoSoltar);
+  }
+
+  return (
+    <div
+      ref={ref}
+      onPointerDown={aoArrastar}
+      className="relative h-3 w-full cursor-pointer touch-none rounded-full"
+      style={{
+        background: "linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)",
+      }}
+    >
+      <div
+        className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-transparent shadow-[0_0_0_1px_rgba(0,0,0,0.4)]"
+        style={{ left: `${(hue / 360) * 100}%` }}
+      />
+    </div>
+  );
+}
+
+export function HighlightColorPicker({
+  corAtual,
+  onEscolher,
+  onRemover,
+}: {
+  corAtual: string | null;
+  onEscolher: (rgba: string) => void;
+  onRemover: () => void;
+}) {
+  const [aberto, setAberto] = useState(false);
+  const [hsv, setHsv] = useState<HSV>({ h: 262, s: 84, v: 97 });
+  const [hexDigitado, setHexDigitado] = useState("a855f7");
+  const [recentes, setRecentes] = useState<string[]>([]);
+
+  useEffect(() => {
+    // Sincroniza com o localStorage (sistema externo) ao abrir o popover —
+    // não é estado derivável durante a renderização, mesmo padrão já usado em
+    // limpar-cronograma-dialog.tsx.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (aberto) setRecentes(lerRecentes());
+  }, [aberto]);
+
+  const hexAtualDoPicker = hsvParaHex(hsv);
+
+  function aplicarHex(hex: string) {
+    if (!hexValido(hex)) return;
+    const normalizado = normalizarHex(hex);
+    const novoHsv = hexParaHsv(normalizado);
+    if (novoHsv) setHsv(novoHsv);
+    setHexDigitado(normalizado.slice(1));
+  }
+
+  function escolher(hex: string) {
+    const normalizado = normalizarHex(hex);
+    onEscolher(hexParaRgba(normalizado, ALFA_DESTAQUE));
+    salvarRecente(normalizado);
+    setAberto(false);
+  }
+
+  return (
+    <Popover open={aberto} onOpenChange={setAberto}>
+      <Tooltip conteudo="Marca-texto">
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variante="fantasma"
+            tamanho="sm"
+            className={cn("h-8 w-8 p-0", corAtual ? "" : "")}
+            aria-label="Marca-texto"
+          >
+            <Highlighter className="h-4 w-4" style={corAtual ? { color: corAtual } : undefined} />
+          </Button>
+        </PopoverTrigger>
+      </Tooltip>
+
+      <PopoverContent align="start" className="w-64 space-y-3 p-3">
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-fg-muted">Cores rápidas</p>
+          <div className="flex items-center gap-2">
+            {CORES_RAPIDAS.map((cor) => (
+              <button
+                key={cor.hex}
+                type="button"
+                onClick={() => escolher(cor.hex)}
+                aria-label={cor.rotulo}
+                title={cor.rotulo}
+                className="h-7 w-7 rounded-full border border-border-strong transition-transform hover:scale-110"
+                style={{ backgroundColor: hexParaRgba(cor.hex, ALFA_DESTAQUE), boxShadow: `inset 0 0 0 1px ${cor.hex}55` }}
+              />
+            ))}
+
+            {corAtual ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onRemover();
+                  setAberto(false);
+                }}
+                aria-label="Remover marca-texto"
+                title="Remover marca-texto"
+                className="ml-auto flex h-7 w-7 items-center justify-center rounded-full border border-border-strong text-fg-subtle hover:border-danger hover:text-danger"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-medium text-fg-muted">Cor personalizada</p>
+          <QuadradoSaturacaoBrilho hsv={hsv} onMudar={(parcial) => setHsv((atual) => ({ ...atual, ...parcial }))} />
+          <BarraDeMatiz hue={hsv.h} onMudar={(h) => setHsv((atual) => ({ ...atual, h }))} />
+
+          <div className="flex items-center gap-2">
+            <div
+              className="h-8 w-8 shrink-0 rounded-md border border-border-strong"
+              style={{ backgroundColor: hexAtualDoPicker }}
+            />
+            <div className="flex h-8 flex-1 items-center rounded-md border border-border-strong bg-surface px-2">
+              <span className="text-sm text-fg-subtle">#</span>
+              <input
+                value={hexDigitado}
+                onChange={(event) => {
+                  const valor = event.target.value.replace(/[^0-9a-fA-F]/g, "").slice(0, 6);
+                  setHexDigitado(valor);
+                  if (hexValido(valor)) aplicarHex(valor);
+                }}
+                placeholder="FF7A00"
+                maxLength={6}
+                aria-label="Código HEX da cor"
+                className="w-full bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
+              />
+            </div>
+            <Button
+              type="button"
+              tamanho="sm"
+              className="h-8 px-2.5"
+              disabled={!hexValido(hexDigitado)}
+              onClick={() => escolher(hexAtualDoPicker)}
+              aria-label="Aplicar cor personalizada"
+            >
+              <Check className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+
+        {recentes.length > 0 ? (
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-fg-muted">Usadas recentemente</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {recentes.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => escolher(hex)}
+                  aria-label={`Aplicar cor ${hex}`}
+                  title={hex}
+                  className="h-6 w-6 rounded-full border border-border-strong transition-transform hover:scale-110"
+                  style={{ backgroundColor: hexParaRgba(hex, ALFA_DESTAQUE), boxShadow: `inset 0 0 0 1px ${hex}55` }}
+                />
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  );
+}

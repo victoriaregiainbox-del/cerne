@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import Highlight from "@tiptap/extension-highlight";
 import {
   Bold as BoldIcon,
   Italic as ItalicIcon,
@@ -22,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { CodeMirrorBlock } from "@/components/notes/code-block-node";
+import { HighlightColorPicker } from "@/components/notes/highlight-color-picker";
 
 export const CONTEUDO_ANOTACAO_VAZIA: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -29,6 +31,7 @@ interface RichTextEditorProps {
   conteudoInicial?: JSONContent | null;
   editavel?: boolean;
   onMudar?: (json: JSONContent) => void;
+  onSairDoFoco?: () => void;
   className?: string;
 }
 
@@ -36,13 +39,13 @@ interface RichTextEditorProps {
 // de extensões do Tiptap lê e escreve o mesmo formato de JSON
 // (Note.contentJson), então uma anotação somente-leitura usa este mesmo
 // componente com editavel=false em vez de um renderizador em separado.
-export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, className }: RichTextEditorProps) {
+export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSairDoFoco, className }: RichTextEditorProps) {
   const editor = useEditor({
     // O codeBlock padrão do StarterKit continua ativo (não desabilitado) só
     // para que anotações antigas que já tenham um bloco desse tipo salvo
     // continuem abrindo normalmente — o botão da barra de ferramentas, porém,
     // agora sempre insere o novo CodeMirrorBlock, com editor de verdade.
-    extensions: [StarterKit, CodeMirrorBlock],
+    extensions: [StarterKit, CodeMirrorBlock, Highlight.configure({ multicolor: true })],
     content: conteudoInicial ?? CONTEUDO_ANOTACAO_VAZIA,
     editable: editavel,
     immediatelyRender: false,
@@ -53,6 +56,9 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, clas
     },
     onUpdate: ({ editor: editorAtual }) => {
       onMudar?.(editorAtual.getJSON());
+    },
+    onBlur: () => {
+      onSairDoFoco?.();
     },
   });
 
@@ -125,6 +131,11 @@ function EditorToolbar({ editor }: { editor: Editor }) {
       <BotaoFormato rotulo="Tachado" ativo={editor.isActive("strike")} aoClicar={() => editor.chain().focus().toggleStrike().run()}>
         <Strikethrough className="h-4 w-4" />
       </BotaoFormato>
+      <HighlightColorPicker
+        corAtual={(editor.getAttributes("highlight").color as string | undefined) ?? null}
+        onEscolher={(rgba) => editor.chain().focus().setHighlight({ color: rgba }).run()}
+        onRemover={() => editor.chain().focus().unsetHighlight().run()}
+      />
 
       <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
 

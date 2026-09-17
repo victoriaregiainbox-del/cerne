@@ -4,6 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input, Label, HelperText } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DIAS_DA_SEMANA_COMPLETOS, formatarHorario, minutosParaHorario } from "@/components/planning/rotulos";
 
 export interface FaixaEditavel {
@@ -65,18 +66,21 @@ export function DisponibilidadeEditor({
         <div className="space-y-2">
           {faixas.map((faixa, indice) => (
             <div key={indice} className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-bg-subtle p-2">
-              <select
-                value={faixa.weekday}
-                onChange={(event) => atualizarFaixa(indice, { weekday: Number(event.target.value) })}
-                aria-label="Dia da semana"
-                className="rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-fg outline-none focus:border-primary"
+              <Select
+                value={String(faixa.weekday)}
+                onValueChange={(valor) => atualizarFaixa(indice, { weekday: Number(valor) })}
               >
-                {DIAS_DA_SEMANA_COMPLETOS.map((rotulo, weekday) => (
-                  <option key={weekday} value={weekday}>
-                    {rotulo}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger className="w-auto" aria-label="Dia da semana">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DIAS_DA_SEMANA_COMPLETOS.map((rotulo, weekday) => (
+                    <SelectItem key={weekday} value={String(weekday)}>
+                      {rotulo}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
               <input
                 type="time"

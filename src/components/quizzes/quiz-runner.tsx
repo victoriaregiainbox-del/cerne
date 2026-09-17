@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
+import { SELECT_VAZIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { registrarRespostaAction, finalizarSimuladoAction } from "@/lib/quizzes/actions";
 import { ROTULO_TIPO_QUESTAO, type OpcaoQuestao, type OpcoesAssociacao } from "./rotulos";
 
@@ -125,19 +126,23 @@ function AreaResposta({
         {opcoes.esquerda.map((item) => (
           <div key={item.id} className="flex items-center gap-2 text-sm">
             <span className="w-1/2 text-fg">{item.texto}</span>
-            <select
-              value={pares[item.id] ?? ""}
-              onChange={(event) => onMudar({ ...pares, [item.id]: event.target.value })}
+            <Select
+              value={pares[item.id] || SELECT_VAZIO}
+              onValueChange={(valor) => onMudar({ ...pares, [item.id]: valor === SELECT_VAZIO ? "" : valor })}
               disabled={desabilitado}
-              className="w-1/2 rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
             >
-              <option value="">Combina com...</option>
-              {opcoes.direita.map((direita) => (
-                <option key={direita.id} value={direita.id}>
-                  {direita.texto}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger className="w-1/2">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SELECT_VAZIO}>Combina com...</SelectItem>
+                {opcoes.direita.map((direita) => (
+                  <SelectItem key={direita.id} value={direita.id}>
+                    {direita.texto}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         ))}
       </div>

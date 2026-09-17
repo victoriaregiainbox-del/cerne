@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, HelperText, ErrorText } from "@/components/ui/input";
 import { Dialog, DialogTrigger, DialogContent } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SELECT_VAZIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { criarQuestaoAction, atualizarQuestaoAction } from "@/lib/quizzes/actions";
 import { ROTULO_DIFICULDADE, type OpcaoQuestao, type OpcoesAssociacao } from "./rotulos";
 
@@ -204,34 +205,42 @@ export function QuestaoFormDialog({ trackId, modulos, questaoExistente, trigger 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="modulo-questao">Módulo (opcional)</Label>
-              <select
-                id="modulo-questao"
-                value={estado.moduleId}
-                onChange={(event) => setEstado((atual) => ({ ...atual, moduleId: event.target.value }))}
-                className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
+              <Select
+                value={estado.moduleId || SELECT_VAZIO}
+                onValueChange={(valor) =>
+                  setEstado((atual) => ({ ...atual, moduleId: valor === SELECT_VAZIO ? "" : valor }))
+                }
               >
-                <option value="">Nenhum módulo específico</option>
-                {modulos.map((modulo) => (
-                  <option key={modulo.id} value={modulo.id}>
-                    {modulo.title}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="modulo-questao">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={SELECT_VAZIO}>Nenhum módulo específico</SelectItem>
+                  {modulos.map((modulo) => (
+                    <SelectItem key={modulo.id} value={modulo.id}>
+                      {modulo.title}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="dificuldade-questao">Dificuldade</Label>
-              <select
-                id="dificuldade-questao"
+              <Select
                 value={estado.dificuldade}
-                onChange={(event) => setEstado((atual) => ({ ...atual, dificuldade: event.target.value }))}
-                className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
+                onValueChange={(valor) => setEstado((atual) => ({ ...atual, dificuldade: valor }))}
               >
-                {DIFICULDADES.map((dificuldade) => (
-                  <option key={dificuldade} value={dificuldade}>
-                    {ROTULO_DIFICULDADE[dificuldade]}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger id="dificuldade-questao">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {DIFICULDADES.map((dificuldade) => (
+                    <SelectItem key={dificuldade} value={dificuldade}>
+                      {ROTULO_DIFICULDADE[dificuldade]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -364,25 +373,29 @@ export function QuestaoFormDialog({ trackId, modulos, questaoExistente, trigger 
                   .map((item) => (
                     <div key={item.id} className="flex items-center gap-2 text-sm">
                       <span className="w-1/2 truncate text-fg">{item.texto}</span>
-                      <select
-                        value={estado.paresCorretos[item.id] ?? ""}
-                        onChange={(event) =>
+                      <Select
+                        value={estado.paresCorretos[item.id] || SELECT_VAZIO}
+                        onValueChange={(valor) =>
                           setEstado((atual) => ({
                             ...atual,
-                            paresCorretos: { ...atual.paresCorretos, [item.id]: event.target.value },
+                            paresCorretos: { ...atual.paresCorretos, [item.id]: valor === SELECT_VAZIO ? "" : valor },
                           }))
                         }
-                        className="w-1/2 rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
                       >
-                        <option value="">Combina com...</option>
-                        {estado.paresDireita
-                          .filter((direita) => direita.texto.trim())
-                          .map((direita) => (
-                            <option key={direita.id} value={direita.id}>
-                              {direita.texto}
-                            </option>
-                          ))}
-                      </select>
+                        <SelectTrigger className="w-1/2">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={SELECT_VAZIO}>Combina com...</SelectItem>
+                          {estado.paresDireita
+                            .filter((direita) => direita.texto.trim())
+                            .map((direita) => (
+                              <SelectItem key={direita.id} value={direita.id}>
+                                {direita.texto}
+                              </SelectItem>
+                            ))}
+                        </SelectContent>
+                      </Select>
                     </div>
                   ))}
               </div>

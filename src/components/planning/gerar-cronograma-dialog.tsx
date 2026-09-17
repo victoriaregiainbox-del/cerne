@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger, DialogContent } from "@/components/ui/dialog";
 import { Label, ErrorText } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { SELECT_VAZIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DisponibilidadeEditor, type FaixaEditavel } from "@/components/planning/disponibilidade-editor";
 import { atualizarDisponibilidadeAction, gerarCronogramaAction } from "@/lib/planning/actions";
 
@@ -139,19 +140,22 @@ export function GerarCronogramaDialog({
             {trilhas.length > 0 ? (
               <div className="space-y-1.5">
                 <Label htmlFor="trilha-cronograma">Trilha</Label>
-                <select
-                  id="trilha-cronograma"
-                  value={trackId}
-                  onChange={(event) => setTrackId(event.target.value)}
-                  className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
+                <Select
+                  value={trackId || SELECT_VAZIO}
+                  onValueChange={(valor) => setTrackId(valor === SELECT_VAZIO ? "" : valor)}
                 >
-                  <option value="">Todas as trilhas ativas</option>
-                  {trilhas.map((trilha) => (
-                    <option key={trilha.id} value={trilha.id}>
-                      {trilha.title}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="trilha-cronograma">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={SELECT_VAZIO}>Todas as trilhas ativas</SelectItem>
+                    {trilhas.map((trilha) => (
+                      <SelectItem key={trilha.id} value={trilha.id}>
+                        {trilha.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             ) : null}
 

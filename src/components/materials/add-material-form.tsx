@@ -6,6 +6,7 @@ import { FileUp, Link2, Loader2, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input, Label, ErrorText, HelperText } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
 import { criarMaterialComArquivoAction, criarMaterialComLinkAction } from "@/lib/materials/actions";
 
@@ -135,14 +136,15 @@ export function AddMaterialForm({ moduleId, onCriado }: { moduleId: string; onCr
         <div className="space-y-1.5">
           <Label htmlFor="arquivo-material">Arquivo</Label>
           <div className="flex items-center gap-2">
-            <select
-              value={tipoArquivo}
-              onChange={(event) => setTipoArquivo(event.target.value as TipoArquivo)}
-              className="h-9 rounded-lg border border-border-strong bg-surface px-2 text-sm text-fg outline-none focus:border-primary"
-            >
-              <option value="PDF">PDF</option>
-              <option value="IMAGEM">Imagem</option>
-            </select>
+            <Select value={tipoArquivo} onValueChange={(valor) => setTipoArquivo(valor as TipoArquivo)}>
+              <SelectTrigger className="h-9 w-28" aria-label="Tipo de arquivo">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="PDF">PDF</SelectItem>
+                <SelectItem value="IMAGEM">Imagem</SelectItem>
+              </SelectContent>
+            </Select>
             <input
               id="arquivo-material"
               type="file"

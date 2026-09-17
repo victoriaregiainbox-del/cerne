@@ -6,6 +6,7 @@ import { Search, X } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { SELECT_VAZIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { listarTrilhasParaVinculo } from "@/lib/notes/service";
 
 type Trilha = Awaited<ReturnType<typeof listarTrilhasParaVinculo>>[number];
@@ -68,50 +69,59 @@ export function NotesFilterBar({ trilhas, tags }: { trilhas: Trilha[]; tags: str
         </div>
       </form>
 
-      <select
-        value={trilhaSelecionadaId}
-        onChange={(event) => atualizarParametro("trilha", event.target.value)}
-        aria-label="Filtrar por trilha"
-        className="h-10 rounded-lg border border-border-strong bg-surface px-3 text-sm text-fg outline-none focus:border-primary"
+      <Select
+        value={trilhaSelecionadaId || SELECT_VAZIO}
+        onValueChange={(valor) => atualizarParametro("trilha", valor === SELECT_VAZIO ? "" : valor)}
       >
-        <option value="">Todas as trilhas</option>
-        {trilhas.map((trilha) => (
-          <option key={trilha.id} value={trilha.id}>
-            {trilha.title}
-          </option>
-        ))}
-      </select>
+        <SelectTrigger className="h-10 w-auto" aria-label="Filtrar por trilha">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={SELECT_VAZIO}>Todas as trilhas</SelectItem>
+          {trilhas.map((trilha) => (
+            <SelectItem key={trilha.id} value={trilha.id}>
+              {trilha.title}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
 
       {trilhaSelecionadaId && topicosDaTrilha.length > 0 ? (
-        <select
-          value={searchParams.get("topico") ?? ""}
-          onChange={(event) => atualizarParametro("topico", event.target.value)}
-          aria-label="Filtrar por tópico"
-          className="h-10 max-w-[220px] rounded-lg border border-border-strong bg-surface px-3 text-sm text-fg outline-none focus:border-primary"
+        <Select
+          value={searchParams.get("topico") || SELECT_VAZIO}
+          onValueChange={(valor) => atualizarParametro("topico", valor === SELECT_VAZIO ? "" : valor)}
         >
-          <option value="">Todos os tópicos</option>
-          {topicosDaTrilha.map((topico) => (
-            <option key={topico.id} value={topico.id}>
-              {topico.rotulo}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger className="h-10 w-auto max-w-[220px]" aria-label="Filtrar por tópico">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SELECT_VAZIO}>Todos os tópicos</SelectItem>
+            {topicosDaTrilha.map((topico) => (
+              <SelectItem key={topico.id} value={topico.id}>
+                {topico.rotulo}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       ) : null}
 
       {tags.length > 0 ? (
-        <select
-          value={tagSelecionada}
-          onChange={(event) => atualizarParametro("tag", event.target.value)}
-          aria-label="Filtrar por tag"
-          className="h-10 rounded-lg border border-border-strong bg-surface px-3 text-sm text-fg outline-none focus:border-primary"
+        <Select
+          value={tagSelecionada || SELECT_VAZIO}
+          onValueChange={(valor) => atualizarParametro("tag", valor === SELECT_VAZIO ? "" : valor)}
         >
-          <option value="">Todas as tags</option>
-          {tags.map((tag) => (
-            <option key={tag} value={tag}>
-              {tag}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger className="h-10 w-auto" aria-label="Filtrar por tag">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={SELECT_VAZIO}>Todas as tags</SelectItem>
+            {tags.map((tag) => (
+              <SelectItem key={tag} value={tag}>
+                {tag}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       ) : null}
 
       {temFiltroAtivo ? (

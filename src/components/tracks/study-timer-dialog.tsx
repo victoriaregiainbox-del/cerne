@@ -7,6 +7,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Label, Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { registrarSessaoAction } from "@/lib/tracks/actions";
 
@@ -254,18 +255,18 @@ export function StudyTimerDialog({
 
             <div className="space-y-1.5">
               <Label htmlFor="tipo-atividade">Tipo de atividade</Label>
-              <select
-                id="tipo-atividade"
-                value={tipoAtividade}
-                onChange={(event) => setTipoAtividade(event.target.value as TipoAtividade)}
-                className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
-              >
-                {ATIVIDADES.map((atividade) => (
-                  <option key={atividade.valor} value={atividade.valor}>
-                    {atividade.rotulo}
-                  </option>
-                ))}
-              </select>
+              <Select value={tipoAtividade} onValueChange={(valor) => setTipoAtividade(valor as TipoAtividade)}>
+                <SelectTrigger id="tipo-atividade">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ATIVIDADES.map((atividade) => (
+                    <SelectItem key={atividade.valor} value={atividade.valor}>
+                      {atividade.rotulo}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1.5">

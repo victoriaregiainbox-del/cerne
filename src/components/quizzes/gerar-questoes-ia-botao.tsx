@@ -6,6 +6,7 @@ import { Sparkles, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ErrorText } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { gerarQuestoesComIAAction } from "@/lib/quizzes/actions";
 
 export function GerarQuestoesIaBotao({
@@ -40,17 +41,18 @@ export function GerarQuestoesIaBotao({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <select
-        value={moduleId}
-        onChange={(event) => setModuleId(event.target.value)}
-        className="rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
-      >
-        {modulos.map((modulo) => (
-          <option key={modulo.id} value={modulo.id}>
-            {modulo.title}
-          </option>
-        ))}
-      </select>
+      <Select value={moduleId} onValueChange={setModuleId}>
+        <SelectTrigger className="w-auto" aria-label="Módulo">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {modulos.map((modulo) => (
+            <SelectItem key={modulo.id} value={modulo.id}>
+              {modulo.title}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       <Button variante="secundaria" onClick={gerar} disabled={gerando}>
         {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
         Gerar questões com IA

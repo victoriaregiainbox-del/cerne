@@ -6,6 +6,7 @@ import { Eraser, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogTrigger, DialogContent } from "@/components/ui/dialog";
 import { Label, ErrorText } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   contarEventosPorPeriodoAction,
   contarEventosPorTrilhaAction,
@@ -195,18 +196,18 @@ export function LimparCronogramaDialog({ trilhas, onLimpo }: { trilhas: Trilha[]
             ) : (
               <div className="space-y-1.5">
                 <Label htmlFor="limpar-trilha">Trilha</Label>
-                <select
-                  id="limpar-trilha"
-                  value={trackId}
-                  onChange={(event) => setTrackId(event.target.value)}
-                  className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
-                >
-                  {trilhas.map((trilha) => (
-                    <option key={trilha.id} value={trilha.id}>
-                      {trilha.title}
-                    </option>
-                  ))}
-                </select>
+                <Select value={trackId} onValueChange={setTrackId}>
+                  <SelectTrigger id="limpar-trilha">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {trilhas.map((trilha) => (
+                      <SelectItem key={trilha.id} value={trilha.id}>
+                        {trilha.title}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <p className="text-xs text-fg-subtle">
                   Remove todos os blocos dessa trilha no calendário, de qualquer data.
                 </p>

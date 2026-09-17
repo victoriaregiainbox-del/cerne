@@ -4,6 +4,8 @@ import { useEffect, type ReactNode } from "react";
 import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Highlight from "@tiptap/extension-highlight";
+import { TextStyle } from "@tiptap/extension-text-style";
+import { Color } from "@tiptap/extension-color";
 import {
   Bold as BoldIcon,
   Italic as ItalicIcon,
@@ -24,6 +26,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { CodeMirrorBlock } from "@/components/notes/code-block-node";
 import { HighlightColorPicker } from "@/components/notes/highlight-color-picker";
+import { AtalhoUltimaCor } from "@/components/notes/atalho-ultima-cor";
 
 export const CONTEUDO_ANOTACAO_VAZIA: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -45,7 +48,14 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
     // para que anotações antigas que já tenham um bloco desse tipo salvo
     // continuem abrindo normalmente — o botão da barra de ferramentas, porém,
     // agora sempre insere o novo CodeMirrorBlock, com editor de verdade.
-    extensions: [StarterKit, CodeMirrorBlock, Highlight.configure({ multicolor: true })],
+    extensions: [
+      StarterKit,
+      CodeMirrorBlock,
+      Highlight.configure({ multicolor: true }),
+      TextStyle,
+      Color,
+      AtalhoUltimaCor,
+    ],
     content: conteudoInicial ?? CONTEUDO_ANOTACAO_VAZIA,
     editable: editavel,
     immediatelyRender: false,
@@ -132,9 +142,11 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         <Strikethrough className="h-4 w-4" />
       </BotaoFormato>
       <HighlightColorPicker
-        corAtual={(editor.getAttributes("highlight").color as string | undefined) ?? null}
-        onEscolher={(rgba) => editor.chain().focus().setHighlight({ color: rgba }).run()}
-        onRemover={() => editor.chain().focus().unsetHighlight().run()}
+        corFundoAtual={(editor.getAttributes("highlight").color as string | undefined) ?? null}
+        corTextoAtual={(editor.getAttributes("textStyle").color as string | undefined) ?? null}
+        onEscolherFundo={(rgba) => editor.chain().focus().setHighlight({ color: rgba }).run()}
+        onEscolherTexto={(hex) => editor.chain().focus().setColor(hex).run()}
+        onLimparTudo={() => editor.chain().focus().unsetHighlight().unsetColor().run()}
       />
 
       <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />

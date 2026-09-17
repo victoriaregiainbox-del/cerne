@@ -37,14 +37,20 @@ export function SelectTrigger({
       id={id}
       aria-label={ariaLabel}
       className={cn(
-        "flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-3 text-sm text-fg outline-none",
+        // min-h (não h-10 fixo) + min-w-0 no texto: um valor selecionado longo
+        // (ex.: a trilha de um tópico com vários níveis) precisa poder quebrar
+        // linha e crescer a caixa em vez de vazar por cima/embaixo dela — com
+        // altura fixa e o texto sem "flex-1 min-w-0", o conteúdo mais alto que
+        // a caixa ficava centralizado por cima da borda (vazando pro label
+        // acima e pro texto de ajuda abaixo). Bug real visto ao vivo.
+        "flex min-h-10 w-full items-center justify-between gap-2 rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none",
         "focus:border-primary focus:ring-2 focus:ring-primary-soft-bg",
         "disabled:cursor-not-allowed disabled:opacity-60",
         "data-[placeholder]:text-fg-subtle",
         className
       )}
     >
-      {children}
+      <span className="min-w-0 flex-1 text-left leading-snug break-words">{children}</span>
       <SelectPrimitive.Icon asChild>
         <ChevronDown className="h-4 w-4 shrink-0 text-fg-subtle" />
       </SelectPrimitive.Icon>

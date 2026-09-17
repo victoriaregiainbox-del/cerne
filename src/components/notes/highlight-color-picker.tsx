@@ -1,22 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Highlighter, Check, X } from "lucide-react";
+import { Highlighter, Check, Ban } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { hexParaHsv, hexParaRgba, hexValido, hsvParaHex, normalizarHex, type HSV } from "@/lib/design/color";
+import { registrarUltimaCor, type ModoDeCor } from "@/components/notes/atalho-ultima-cor";
 
 const ALFA_DESTAQUE = 0.35;
 const CHAVE_RECENTES = "cerne-cores-destaque-recentes";
 const MAX_RECENTES = 6;
 
-// Cores rápidas pedidas — já em rgba com a mesma transparência do restante do
-// sistema, calibradas para se manterem legíveis tanto no tema claro quanto no
-// escuro do Cerne (texto herda a cor do parágrafo; uma camada opaca apagaria
-// o contraste num dos dois temas).
+// Cores rápidas pedidas — como marca-texto (fundo) levam a mesma transparência
+// do resto do sistema, calibrada pra continuar legível nos dois temas; como
+// cor de texto, o hex é aplicado sólido (é a própria cor da letra, não uma
+// camada por cima de nada).
 const CORES_RAPIDAS = [
   { rotulo: "Roxo", hex: "#a855f7" },
   { rotulo: "Azul claro", hex: "#38bdf8" },
@@ -138,15 +139,20 @@ function BarraDeMatiz({ hue, onMudar }: { hue: number; onMudar: (hue: number) =>
 }
 
 export function HighlightColorPicker({
-  corAtual,
-  onEscolher,
-  onRemover,
+  corFundoAtual,
+  corTextoAtual,
+  onEscolherFundo,
+  onEscolherTexto,
+  onLimparTudo,
 }: {
-  corAtual: string | null;
-  onEscolher: (rgba: string) => void;
-  onRemover: () => void;
+  corFundoAtual: string | null;
+  corTextoAtual: string | null;
+  onEscolherFundo: (rgba: string) => void;
+  onEscolherTexto: (hex: string) => void;
+  onLimparTudo: () => void;
 }) {
   const [aberto, setAberto] = useState(false);
+  const [modo, setModo] = useState<ModoDeCor>("fundo");
   const [hsv, setHsv] = useState<HSV>({ h: 262, s: 84, v: 97 });
   const [hexDigitado, setHexDigitado] = useState("a855f7");
   const [recentes, setRecentes] = useState<string[]>([]);
@@ -171,28 +177,58 @@ export function HighlightColorPicker({
 
   function escolher(hex: string) {
     const normalizado = normalizarHex(hex);
-    onEscolher(hexParaRgba(normalizado, ALFA_DESTAQUE));
+    if (modo === "fundo") {
+      const rgba = hexParaRgba(normalizado, ALFA_DESTAQUE);
+      onEscolherFundo(rgba);
+      registrarUltimaCor({ modo: "fundo", cor: rgba });
+    } else {
+      onEscolherTexto(normalizado);
+      registrarUltimaCor({ modo: "texto", cor: normalizado });
+    }
     salvarRecente(normalizado);
     setAberto(false);
   }
 
+  const corIndicadorFundo = corFundoAtual ?? undefined;
+  const corIndicadorTexto = corTextoAtual ?? undefined;
+
   return (
     <Popover open={aberto} onOpenChange={setAberto}>
-      <Tooltip conteudo="Marca-texto">
+      <Tooltip conteudo="Cor (marca-texto ou fonte)">
         <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variante="fantasma"
-            tamanho="sm"
-            className={cn("h-8 w-8 p-0", corAtual ? "" : "")}
-            aria-label="Marca-texto"
-          >
-            <Highlighter className="h-4 w-4" style={corAtual ? { color: corAtual } : undefined} />
+          <Button type="button" variante="fantasma" tamanho="sm" className="relative h-8 w-8 p-0" aria-label="Cor do texto">
+            {corIndicadorFundo ? (
+              <span className="absolute inset-1 -z-10 rounded-md" style={{ backgroundColor: corIndicadorFundo }} />
+            ) : null}
+            <Highlighter className="h-4 w-4" style={corIndicadorTexto ? { color: corIndicadorTexto } : undefined} />
           </Button>
         </PopoverTrigger>
       </Tooltip>
 
       <PopoverContent align="start" className="w-64 space-y-3 p-3">
+        <div className="flex gap-1 rounded-lg border border-border bg-bg-subtle p-1">
+          <button
+            type="button"
+            onClick={() => setModo("fundo")}
+            className={cn(
+              "flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+              modo === "fundo" ? "bg-surface text-fg shadow-sm" : "text-fg-muted hover:text-fg"
+            )}
+          >
+            Fundo
+          </button>
+          <button
+            type="button"
+            onClick={() => setModo("texto")}
+            className={cn(
+              "flex-1 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+              modo === "texto" ? "bg-surface text-fg shadow-sm" : "text-fg-muted hover:text-fg"
+            )}
+          >
+            Texto
+          </button>
+        </div>
+
         <div>
           <p className="mb-1.5 text-xs font-medium text-fg-muted">Cores rápidas</p>
           <div className="flex items-center gap-2">
@@ -204,24 +240,25 @@ export function HighlightColorPicker({
                 aria-label={cor.rotulo}
                 title={cor.rotulo}
                 className="h-7 w-7 rounded-full border border-border-strong transition-transform hover:scale-110"
-                style={{ backgroundColor: hexParaRgba(cor.hex, ALFA_DESTAQUE), boxShadow: `inset 0 0 0 1px ${cor.hex}55` }}
+                style={{
+                  backgroundColor: modo === "fundo" ? hexParaRgba(cor.hex, ALFA_DESTAQUE) : cor.hex,
+                  boxShadow: `inset 0 0 0 1px ${cor.hex}55`,
+                }}
               />
             ))}
 
-            {corAtual ? (
-              <button
-                type="button"
-                onClick={() => {
-                  onRemover();
-                  setAberto(false);
-                }}
-                aria-label="Remover marca-texto"
-                title="Remover marca-texto"
-                className="ml-auto flex h-7 w-7 items-center justify-center rounded-full border border-border-strong text-fg-subtle hover:border-danger hover:text-danger"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => {
+                onLimparTudo();
+                setAberto(false);
+              }}
+              aria-label="Sem cor (limpar marca-texto e cor da fonte)"
+              title="Sem cor"
+              className="ml-auto flex h-7 w-7 items-center justify-center rounded-full border border-border-strong text-fg-subtle hover:border-danger hover:text-danger"
+            >
+              <Ban className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
 
@@ -275,7 +312,10 @@ export function HighlightColorPicker({
                   aria-label={`Aplicar cor ${hex}`}
                   title={hex}
                   className="h-6 w-6 rounded-full border border-border-strong transition-transform hover:scale-110"
-                  style={{ backgroundColor: hexParaRgba(hex, ALFA_DESTAQUE), boxShadow: `inset 0 0 0 1px ${hex}55` }}
+                  style={{
+                    backgroundColor: modo === "fundo" ? hexParaRgba(hex, ALFA_DESTAQUE) : hex,
+                    boxShadow: `inset 0 0 0 1px ${hex}55`,
+                  }}
                 />
               ))}
             </div>

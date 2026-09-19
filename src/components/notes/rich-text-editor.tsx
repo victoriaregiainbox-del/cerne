@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import HighlightExtensao from "@tiptap/extension-highlight";
 import { TextStyle as TextStyleExtensao } from "@tiptap/extension-text-style";
 import { Color } from "@tiptap/extension-color";
+import Underline from "@tiptap/extension-underline";
 import {
   Bold as BoldIcon,
   Italic as ItalicIcon,
+  Underline as UnderlineIcon,
   Strikethrough,
+  Code as CodeIcon,
+  RemoveFormatting,
   Heading1,
   Heading2,
   Heading3,
@@ -20,14 +24,17 @@ import {
   Code2,
   Link as LinkIcon,
   Unlink,
+  ChevronRight,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
 import { CodeMirrorBlock } from "@/components/notes/code-block-node";
 import { HighlightColorPicker } from "@/components/notes/highlight-color-picker";
 import { AtalhoUltimaCor } from "@/components/notes/atalho-ultima-cor";
+import { AtalhoDeTitulo } from "@/components/notes/atalho-de-titulo";
 
 export const CONTEUDO_ANOTACAO_VAZIA: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -65,7 +72,9 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
       Highlight.configure({ multicolor: true }),
       TextStyle,
       Color,
+      Underline,
       AtalhoUltimaCor,
+      AtalhoDeTitulo,
     ],
     content: conteudoInicial ?? CONTEUDO_ANOTACAO_VAZIA,
     editable: editavel,
@@ -100,9 +109,13 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
       {editavel ? (
         <BubbleMenu
           editor={editor}
-          className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1 shadow-md"
+          className="flex min-w-[220px] flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-md"
         >
-          <BarraDeFormatacaoInline editor={editor} />
+          <SeletorDeBloco editor={editor} />
+          <div className="h-px bg-border" aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-0.5">
+            <BarraDeFormatacaoInline editor={editor} />
+          </div>
         </BubbleMenu>
       ) : null}
       <EditorContent editor={editor} />
@@ -110,12 +123,10 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
   );
 }
 
-// Ações inline rápidas (negrito, itálico, tachado, marca-texto/cor, link) —
-// compartilhadas entre a barra fixa no topo e o menu flutuante que aparece
-// sobre uma seleção de texto. A barra fixa continua com tudo (inclusive
-// blocos maiores: títulos, listas, citação, bloco de código); o menu
-// flutuante é só um atalho pras ações que fazem sentido sobre um trecho
-// selecionado, sem precisar levar o mouse até o topo.
+// Ações inline rápidas — compartilhadas entre a barra fixa no topo (só
+// negrito/itálico/tachado/cor/link) e o menu flutuante sobre uma seleção
+// de texto, que ganha mais opções (sublinhado, código, limpar formatação)
+// pra se parecer com o menu de seleção de texto de editores como o Notion.
 function BarraDeFormatacaoInline({ editor }: { editor: Editor }) {
   return (
     <>
@@ -125,8 +136,18 @@ function BarraDeFormatacaoInline({ editor }: { editor: Editor }) {
       <BotaoFormato rotulo="Itálico" ativo={editor.isActive("italic")} aoClicar={() => editor.chain().focus().toggleItalic().run()}>
         <ItalicIcon className="h-4 w-4" />
       </BotaoFormato>
+      <BotaoFormato
+        rotulo="Sublinhado"
+        ativo={editor.isActive("underline")}
+        aoClicar={() => editor.chain().focus().toggleUnderline().run()}
+      >
+        <UnderlineIcon className="h-4 w-4" />
+      </BotaoFormato>
       <BotaoFormato rotulo="Tachado" ativo={editor.isActive("strike")} aoClicar={() => editor.chain().focus().toggleStrike().run()}>
         <Strikethrough className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato rotulo="Código" ativo={editor.isActive("code")} aoClicar={() => editor.chain().focus().toggleCode().run()}>
+        <CodeIcon className="h-4 w-4" />
       </BotaoFormato>
       <HighlightColorPicker
         corFundoAtual={(editor.getAttributes("highlight").color as string | undefined) ?? null}
@@ -142,7 +163,65 @@ function BarraDeFormatacaoInline({ editor }: { editor: Editor }) {
       >
         {editor.isActive("link") ? <Unlink className="h-4 w-4" /> : <LinkIcon className="h-4 w-4" />}
       </BotaoFormato>
+      <BotaoFormato
+        rotulo="Limpar formatação"
+        aoClicar={() => editor.chain().focus().unsetAllMarks().run()}
+      >
+        <RemoveFormatting className="h-4 w-4" />
+      </BotaoFormato>
     </>
+  );
+}
+
+const NIVEIS_DE_TITULO = [1, 2, 3] as const;
+const OPCOES_DE_BLOCO: { nivel: (typeof NIVEIS_DE_TITULO)[number] | null; rotulo: string }[] = [
+  { nivel: null, rotulo: "Parágrafo" },
+  { nivel: 1, rotulo: "Título 1" },
+  { nivel: 2, rotulo: "Título 2" },
+  { nivel: 3, rotulo: "Título 3" },
+];
+
+// Indicador/seletor do tipo do bloco atual no topo do menu flutuante (ex.:
+// "Título 1 ›"), do jeito que editores como o Notion mostram no menu que
+// aparece ao selecionar texto — clicar abre a lista de tipos disponíveis.
+function SeletorDeBloco({ editor }: { editor: Editor }) {
+  const [aberto, setAberto] = useState(false);
+  const nivelAtual = NIVEIS_DE_TITULO.find((nivel) => editor.isActive("heading", { level: nivel })) ?? null;
+  const rotuloAtual = OPCOES_DE_BLOCO.find((opcao) => opcao.nivel === nivelAtual)?.rotulo ?? "Parágrafo";
+
+  function aplicar(nivel: (typeof NIVEIS_DE_TITULO)[number] | null) {
+    if (nivel === null) editor.chain().focus().setParagraph().run();
+    else editor.chain().focus().toggleHeading({ level: nivel }).run();
+    setAberto(false);
+  }
+
+  return (
+    <Popover open={aberto} onOpenChange={setAberto}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className="flex items-center justify-between gap-1 rounded-md px-2 py-1.5 text-left text-sm font-medium text-fg hover:bg-bg-subtle"
+        >
+          {rotuloAtual}
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-36 p-1">
+        {OPCOES_DE_BLOCO.map((opcao) => (
+          <button
+            key={opcao.rotulo}
+            type="button"
+            onClick={() => aplicar(opcao.nivel)}
+            className={cn(
+              "block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-bg-subtle",
+              opcao.nivel === nivelAtual ? "font-medium text-primary" : "text-fg"
+            )}
+          >
+            {opcao.rotulo}
+          </button>
+        ))}
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -192,6 +271,13 @@ function EditorToolbar({ editor }: { editor: Editor }) {
       </BotaoFormato>
       <BotaoFormato rotulo="Itálico" ativo={editor.isActive("italic")} aoClicar={() => editor.chain().focus().toggleItalic().run()}>
         <ItalicIcon className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Sublinhado"
+        ativo={editor.isActive("underline")}
+        aoClicar={() => editor.chain().focus().toggleUnderline().run()}
+      >
+        <UnderlineIcon className="h-4 w-4" />
       </BotaoFormato>
       <BotaoFormato rotulo="Tachado" ativo={editor.isActive("strike")} aoClicar={() => editor.chain().focus().toggleStrike().run()}>
         <Strikethrough className="h-4 w-4" />

@@ -14,22 +14,38 @@ export function DialogContent({
   descricao,
   children,
   className,
+  classNameConteudo,
 }: {
   titulo: string;
   descricao?: string;
   children?: ReactNode;
   className?: string;
+  // Padding da área de conteúdo (abaixo do título), independente do
+  // cabeçalho — ver comentário abaixo sobre por que os dois precisam de
+  // caixas de padding separadas.
+  classNameConteudo?: string;
 }) {
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-surface p-6 shadow-md",
+          // Bug real corrigido: o padding costumava ficar todo numa única
+          // caixa (p-6) compartilhada pelo título E pelo conteúdo — um
+          // consumidor que queria conteúdo sem padding (a busca global, com
+          // suas próprias seções internas) precisava zerar esse p-6 inteiro,
+          // e isso também zerava o espaço ao redor do título/botão de
+          // fechar, fazendo os dois vazarem até a borda arredondada do
+          // diálogo. Corrigido dando ao cabeçalho seu próprio padding fixo
+          // (abaixo), que nenhum `className` de fora consegue zerar sem
+          // querer. `overflow-hidden` garante que qualquer seção de largura
+          // total do conteúdo (como a barra de busca) respeite os cantos
+          // arredondados.
+          "fixed left-1/2 top-1/2 z-50 w-full max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-border bg-surface shadow-md",
           className
         )}
       >
-        <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-4 p-6 pb-4">
           <div>
             <DialogPrimitive.Title className="text-lg font-semibold text-fg">
               {titulo}
@@ -45,7 +61,7 @@ export function DialogContent({
             <span className="sr-only">Fechar</span>
           </DialogPrimitive.Close>
         </div>
-        {children}
+        <div className={cn("px-6 pb-6", classNameConteudo)}>{children}</div>
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

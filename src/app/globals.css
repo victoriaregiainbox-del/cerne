@@ -156,8 +156,21 @@
   --elev-md: 0 8px 24px rgb(0 0 0 / 0.45);
 }
 
-* {
-  border-color: var(--color-border);
+/* Dentro de @layer base pelo mesmo motivo do :focus-visible mais abaixo:
+ * solta (como estava antes), essa regra universal SEMPRE vencia qualquer
+ * utilitário de cor de borda do Tailwind (border-primary, border-danger
+ * etc.) em qualquer elemento do app inteiro, não importa a especificidade —
+ * é assim que a cascade de @layer funciona. Bug real e bem mais amplo do
+ * que parecia: confirmado direto no CSS compilado que a regra de
+ * `.border-primary` existe e é válida, mas ficava sempre por baixo desta
+ * aqui. Só ficou visível agora porque a maioria dos componentes já usa a
+ * cor de borda padrão (que coincide com o valor daqui), então a
+ * sobrescrita nunca fazia diferença — até um componente precisar de uma
+ * cor de borda diferente no foco (o campo de HEX personalizado). */
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
 }
 
 html {
@@ -174,10 +187,24 @@ body {
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+/* Dentro de @layer base (não solto, como antes) de propósito: uma regra
+ * "solta" (fora de qualquer @layer) sempre vence QUALQUER classe do Tailwind
+ * pra esse mesmo elemento, não importa a especificidade — é assim que a
+ * cascade de @layer funciona, e por isso nenhum "outline-none" ou
+ * "focus-visible:outline-none" pontual conseguia desligar esse contorno
+ * padrão nem realinhá-lo num elemento composto (bug real: contorno de foco
+ * do campo de HEX personalizado ficava desalinhado da borda visível do
+ * campo, porque o contorno desenhava ao redor do <input> sozinho, não da
+ * caixa inteira). Estando dentro de @layer base, qualquer utilitário do
+ * Tailwind (que entra depois, em @layer utilities) volta a conseguir
+ * sobrescrever isso normalmente quando um componente precisa de um foco
+ * diferente do padrão. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: var(--radius-sm);
+  }
 }
 
 ::selection {

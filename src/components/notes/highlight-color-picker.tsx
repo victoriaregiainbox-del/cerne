@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Highlighter, Check, Ban } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -158,6 +158,14 @@ export function HighlightColorPicker({
   const [hsv, setHsv] = useState<HSV>({ h: 262, s: 84, v: 97 });
   const [hexDigitado, setHexDigitado] = useState("a855f7");
   const [recentes, setRecentes] = useState<string[]>([]);
+  // Nome gerado por instância, nunca reaproveitado: um nome fixo (tentativa
+  // anterior) deixa o Chrome acumular, com o tempo, memória de
+  // autopreenchimento própria pra esse nome exato e sugerir/completar
+  // sozinho o que já foi digitado antes — sobrepondo o que a pessoa está
+  // tentando escrever agora. Um nome que nunca se repete não dá ao
+  // navegador nada pra lembrar nesse campo especificamente.
+  const idHex = useId();
+  const [hexFocado, setHexFocado] = useState(false);
 
   useEffect(() => {
     // Sincroniza com o localStorage (sistema externo) ao abrir o popover —
@@ -272,7 +280,23 @@ export function HighlightColorPicker({
               className="h-8 w-8 shrink-0 rounded-md border border-border-strong"
               style={{ backgroundColor: hexAtualDoPicker }}
             />
-            <div className="flex h-8 flex-1 items-center rounded-md border border-border-strong bg-surface px-2">
+            <div
+              // O foco visual mora aqui, na caixa inteira (ícone "#" + campo
+              // de texto), não no <input> sozinho — bug real corrigido: o
+              // contorno de foco do navegador desenhava só ao redor do
+              // <input>, que é menor e não começa onde a caixa visível
+              // começa, deixando o contorno visivelmente por fora/desalinhado
+              // da borda e sobrepondo o "#". Ligado por estado (onFocus/
+              // onBlur) em vez de `focus-within:` do Tailwind — essa variante
+              // não estava gerando regra nenhuma neste projeto (verificado
+              // direto no CSS compilado), então o jeito confiável é o mesmo
+              // padrão já usado no resto do app pra estado "ativo" (classe
+              // condicional no React, sem depender de pseudo-classe do CSS).
+              className={cn(
+                "flex h-8 flex-1 items-center rounded-md border bg-surface px-2 transition-colors",
+                hexFocado ? "border-primary ring-2 ring-primary-soft-bg" : "border-border-strong"
+              )}
+            >
               <span className="text-sm text-fg-subtle">#</span>
               <input
                 value={hexDigitado}
@@ -281,15 +305,17 @@ export function HighlightColorPicker({
                   setHexDigitado(valor);
                   if (hexValido(valor)) aplicarHex(valor);
                 }}
+                onFocus={() => setHexFocado(true)}
+                onBlur={() => setHexFocado(false)}
                 placeholder="FF7A00"
                 maxLength={6}
                 aria-label="Código HEX da cor"
-                // O Chrome/Edge insistem em sugerir autopreenchimento num campo
-                // de texto curto mesmo com autoComplete="off" simples — o nome
-                // fora do padrão ("cerne-cor-hex-personalizada", nada parecido
-                // com "code"/"cvv"/etc.) evita a heurística deles reconhecer o
-                // campo como algo preenchível.
-                name="cerne-cor-hex-personalizada"
+                // Nome único por instância (idHex) em vez de um nome fixo —
+                // ver comentário em idHex. autoComplete="off" mais os
+                // atributos de "ignorar" abaixo cobrem gerenciadores de senha
+                // (1Password, LastPass) e o Grammarly, que também injeta a
+                // própria sugestão em qualquer campo de texto visível.
+                name={`cor-hex-${idHex}`}
                 autoComplete="off"
                 autoCorrect="off"
                 autoCapitalize="off"
@@ -297,7 +323,10 @@ export function HighlightColorPicker({
                 data-1p-ignore="true"
                 data-lpignore="true"
                 data-form-type="other"
-                className="w-full bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
+                data-gramm="false"
+                data-gramm_editor="false"
+                data-enable-grammarly="false"
+                className="w-full bg-transparent text-sm text-fg outline-none focus-visible:outline-none placeholder:text-fg-subtle"
               />
             </div>
             <Button

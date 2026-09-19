@@ -8,7 +8,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { hexParaHsv, hexParaRgba, hexValido, hsvParaHex, normalizarHex, type HSV } from "@/lib/design/color";
-import { registrarUltimaCor, type ModoDeCor } from "@/components/notes/atalho-ultima-cor";
+import { registrarUltimoHex } from "@/components/notes/atalho-ultima-cor";
+
+type ModoDeCor = "fundo" | "texto";
 
 const ALFA_DESTAQUE = 0.35;
 const CHAVE_RECENTES = "cerne-cores-destaque-recentes";
@@ -178,13 +180,11 @@ export function HighlightColorPicker({
   function escolher(hex: string) {
     const normalizado = normalizarHex(hex);
     if (modo === "fundo") {
-      const rgba = hexParaRgba(normalizado, ALFA_DESTAQUE);
-      onEscolherFundo(rgba);
-      registrarUltimaCor({ modo: "fundo", cor: rgba });
+      onEscolherFundo(hexParaRgba(normalizado, ALFA_DESTAQUE));
     } else {
       onEscolherTexto(normalizado);
-      registrarUltimaCor({ modo: "texto", cor: normalizado });
     }
+    registrarUltimoHex(normalizado);
     salvarRecente(normalizado);
     setAberto(false);
   }
@@ -284,6 +284,19 @@ export function HighlightColorPicker({
                 placeholder="FF7A00"
                 maxLength={6}
                 aria-label="Código HEX da cor"
+                // O Chrome/Edge insistem em sugerir autopreenchimento num campo
+                // de texto curto mesmo com autoComplete="off" simples — o nome
+                // fora do padrão ("cerne-cor-hex-personalizada", nada parecido
+                // com "code"/"cvv"/etc.) evita a heurística deles reconhecer o
+                // campo como algo preenchível.
+                name="cerne-cor-hex-personalizada"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                data-1p-ignore="true"
+                data-lpignore="true"
+                data-form-type="other"
                 className="w-full bg-transparent text-sm text-fg outline-none placeholder:text-fg-subtle"
               />
             </div>

@@ -2,9 +2,10 @@
 
 import { useEffect, type ReactNode } from "react";
 import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
+import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
-import Highlight from "@tiptap/extension-highlight";
-import { TextStyle } from "@tiptap/extension-text-style";
+import HighlightExtensao from "@tiptap/extension-highlight";
+import { TextStyle as TextStyleExtensao } from "@tiptap/extension-text-style";
 import { Color } from "@tiptap/extension-color";
 import {
   Bold as BoldIcon,
@@ -29,6 +30,16 @@ import { HighlightColorPicker } from "@/components/notes/highlight-color-picker"
 import { AtalhoUltimaCor } from "@/components/notes/atalho-ultima-cor";
 
 export const CONTEUDO_ANOTACAO_VAZIA: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
+
+// Bug real reportado: ao pressionar Enter num trecho com marca-texto ou cor
+// de fonte ativa, o parágrafo novo "herdava" a formatação (mesmo vazio, sem
+// nenhum texto marcado de verdade) — o ProseMirror carrega essas marcas
+// através da quebra de bloco por padrão (`keepOnSplit: true` é o valor de
+// fábrica de qualquer Mark do Tiptap). `keepOnSplit: false` é o próprio
+// mecanismo oficial do Tiptap pra desligar isso por marca — nenhum atalho
+// customizado nem gambiarra de transação precisa reimplementar o Enter.
+const Highlight = HighlightExtensao.extend({ keepOnSplit: false });
+const TextStyle = TextStyleExtensao.extend({ keepOnSplit: false });
 
 interface RichTextEditorProps {
   conteudoInicial?: JSONContent | null;
@@ -86,9 +97,63 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
   return (
     <div className={cn("overflow-hidden rounded-lg border border-border-strong bg-surface", className)}>
       {editavel ? <EditorToolbar editor={editor} /> : null}
+      {editavel ? (
+        <BubbleMenu
+          editor={editor}
+          className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1 shadow-md"
+        >
+          <BarraDeFormatacaoInline editor={editor} />
+        </BubbleMenu>
+      ) : null}
       <EditorContent editor={editor} />
     </div>
   );
+}
+
+// Ações inline rápidas (negrito, itálico, tachado, marca-texto/cor, link) —
+// compartilhadas entre a barra fixa no topo e o menu flutuante que aparece
+// sobre uma seleção de texto. A barra fixa continua com tudo (inclusive
+// blocos maiores: títulos, listas, citação, bloco de código); o menu
+// flutuante é só um atalho pras ações que fazem sentido sobre um trecho
+// selecionado, sem precisar levar o mouse até o topo.
+function BarraDeFormatacaoInline({ editor }: { editor: Editor }) {
+  return (
+    <>
+      <BotaoFormato rotulo="Negrito" ativo={editor.isActive("bold")} aoClicar={() => editor.chain().focus().toggleBold().run()}>
+        <BoldIcon className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato rotulo="Itálico" ativo={editor.isActive("italic")} aoClicar={() => editor.chain().focus().toggleItalic().run()}>
+        <ItalicIcon className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato rotulo="Tachado" ativo={editor.isActive("strike")} aoClicar={() => editor.chain().focus().toggleStrike().run()}>
+        <Strikethrough className="h-4 w-4" />
+      </BotaoFormato>
+      <HighlightColorPicker
+        corFundoAtual={(editor.getAttributes("highlight").color as string | undefined) ?? null}
+        corTextoAtual={(editor.getAttributes("textStyle").color as string | undefined) ?? null}
+        onEscolherFundo={(rgba) => editor.chain().focus().setHighlight({ color: rgba }).run()}
+        onEscolherTexto={(hex) => editor.chain().focus().setColor(hex).run()}
+        onLimparTudo={() => editor.chain().focus().unsetHighlight().unsetColor().run()}
+      />
+      <BotaoFormato
+        rotulo={editor.isActive("link") ? "Remover link" : "Inserir link"}
+        ativo={editor.isActive("link")}
+        aoClicar={() => alternarLink(editor)}
+      >
+        {editor.isActive("link") ? <Unlink className="h-4 w-4" /> : <LinkIcon className="h-4 w-4" />}
+      </BotaoFormato>
+    </>
+  );
+}
+
+function alternarLink(editor: Editor) {
+  if (editor.isActive("link")) {
+    editor.chain().focus().unsetLink().run();
+    return;
+  }
+  const url = window.prompt("Endereço do link (https://...)");
+  if (!url) return;
+  editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
 }
 
 function BotaoFormato({
@@ -120,16 +185,6 @@ function BotaoFormato({
 }
 
 function EditorToolbar({ editor }: { editor: Editor }) {
-  function alternarLink() {
-    if (editor.isActive("link")) {
-      editor.chain().focus().unsetLink().run();
-      return;
-    }
-    const url = window.prompt("Endereço do link (https://...)");
-    if (!url) return;
-    editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
-  }
-
   return (
     <div className="flex flex-wrap items-center gap-1 border-b border-border bg-bg-subtle p-1.5">
       <BotaoFormato rotulo="Negrito" ativo={editor.isActive("bold")} aoClicar={() => editor.chain().focus().toggleBold().run()}>
@@ -215,7 +270,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
       <BotaoFormato
         rotulo={editor.isActive("link") ? "Remover link" : "Inserir link"}
         ativo={editor.isActive("link")}
-        aoClicar={alternarLink}
+        aoClicar={() => alternarLink(editor)}
       >
         {editor.isActive("link") ? <Unlink className="h-4 w-4" /> : <LinkIcon className="h-4 w-4" />}
       </BotaoFormato>

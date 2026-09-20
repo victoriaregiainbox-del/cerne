@@ -109,6 +109,11 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
       {editavel ? (
         <BubbleMenu
           editor={editor}
+          updateDelay={0}
+          onMouseDown={(e) => {
+            const tag = (e.target as HTMLElement)?.tagName;
+            if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
+          }}
           className="flex min-w-[220px] flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-md"
         >
           <SeletorDeBloco editor={editor} />
@@ -200,6 +205,7 @@ function SeletorDeBloco({ editor }: { editor: Editor }) {
       <PopoverTrigger asChild>
         <button
           type="button"
+          onMouseDown={(e) => e.preventDefault()}
           className="flex items-center justify-between gap-1 rounded-md px-2 py-1.5 text-left text-sm font-medium text-fg hover:bg-bg-subtle"
         >
           {rotuloAtual}
@@ -211,6 +217,7 @@ function SeletorDeBloco({ editor }: { editor: Editor }) {
           <button
             key={opcao.rotulo}
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => aplicar(opcao.nivel)}
             className={cn(
               "block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-bg-subtle",
@@ -252,6 +259,7 @@ function BotaoFormato({
         type="button"
         variante="fantasma"
         tamanho="sm"
+        onMouseDown={(e) => e.preventDefault()}
         onClick={aoClicar}
         className={cn("h-8 w-8 p-0", ativo ? "bg-primary-soft-bg text-primary-soft-fg" : "")}
         aria-label={rotulo}

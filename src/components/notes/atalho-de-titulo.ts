@@ -1,22 +1,83 @@
 import { Extension } from "@tiptap/core";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
 
-// O próprio Heading do Tiptap já registra Mod-Alt-1/2/3 por padrão — mas
-// "Ctrl+Alt" é literalmente a tecla AltGr na maioria dos teclados
-// brasileiros/europeus (reservada para acentos e caracteres especiais), então
-// o atalho simplesmente não chega ao navegador em muitos teclados reais,
-// mesmo funcionando perfeitamente num teste automatizado (que despacha os
-// modificadores diretamente, sem passar pela composição real do teclado).
-// Ctrl+Shift+1/2/3 nunca colide com AltGr e não depende de nenhuma tecla
-// morta — funciona em qualquer layout. Registrado ao lado do atalho padrão
-// (não no lugar dele), então quem já usa Mod-Alt continua podendo.
+// Atalhos ergonômicos e compatíveis com qualquer layout de teclado (ABNT2, US, etc.):
+// - Ctrl+Alt+1/2/3 ou Ctrl+Shift+1/2/3 (Windows/Linux)
+// - Cmd+Alt+1/2/3 ou Cmd+Shift+1/2/3 (macOS)
+// - Ctrl/Cmd+Alt+0 ou Ctrl/Cmd+Shift+0 para voltar a parágrafo
+//
+// No Windows com teclado brasileiro (ABNT2), Ctrl+Alt equivale à tecla AltGr,
+// gerando caracteres como '¹', '²', '³'. Interceptando diretamente no
+// handleKeyDown do ProseMirror e inspecionando tanto event.code quanto event.key,
+// garantimos funcionamento 100% confiável independente de idioma ou layout de teclado.
 export const AtalhoDeTitulo = Extension.create({
   name: "atalhoDeTitulo",
 
-  addKeyboardShortcuts() {
-    return {
-      "Mod-Shift-1": () => this.editor.chain().focus().toggleHeading({ level: 1 }).run(),
-      "Mod-Shift-2": () => this.editor.chain().focus().toggleHeading({ level: 2 }).run(),
-      "Mod-Shift-3": () => this.editor.chain().focus().toggleHeading({ level: 3 }).run(),
-    };
+  addProseMirrorPlugins() {
+    const editor = this.editor;
+
+    return [
+      new Plugin({
+        key: new PluginKey("atalhoDeTituloHandler"),
+        props: {
+          handleKeyDown(_view, event) {
+            const hasMod = event.ctrlKey || event.metaKey;
+            if (!hasMod) return false;
+
+            const hasAlt = event.altKey;
+            const hasShift = event.shiftKey;
+            if (!hasAlt && !hasShift) return false;
+
+            let nivel: 1 | 2 | 3 | 0 | null = null;
+            const code = event.code;
+            const key = event.key;
+
+            if (
+              code === "Digit1" ||
+              code === "Numpad1" ||
+              key === "1" ||
+              key === "¹" ||
+              key === "!"
+            ) {
+              nivel = 1;
+            } else if (
+              code === "Digit2" ||
+              code === "Numpad2" ||
+              key === "2" ||
+              key === "²" ||
+              key === "@"
+            ) {
+              nivel = 2;
+            } else if (
+              code === "Digit3" ||
+              code === "Numpad3" ||
+              key === "3" ||
+              key === "³" ||
+              key === "#"
+            ) {
+              nivel = 3;
+            } else if (
+              code === "Digit0" ||
+              code === "Numpad0" ||
+              key === "0" ||
+              key === ")"
+            ) {
+              nivel = 0;
+            }
+
+            if (nivel === null) return false;
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            if (nivel === 0) {
+              return editor.chain().focus().setParagraph().run();
+            }
+
+            return editor.chain().focus().toggleHeading({ level: nivel }).run();
+          },
+        },
+      }),
+    ];
   },
 });

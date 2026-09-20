@@ -156,7 +156,7 @@ export function HighlightColorPicker({
   const [aberto, setAberto] = useState(false);
   const [modo, setModo] = useState<ModoDeCor>("fundo");
   const [hsv, setHsv] = useState<HSV>({ h: 262, s: 84, v: 97 });
-  const [hexDigitado, setHexDigitado] = useState("a855f7");
+  const [hexDigitado, setHexDigitado] = useState("A855F7");
   const [recentes, setRecentes] = useState<string[]>([]);
   // Nome gerado por instância, nunca reaproveitado: um nome fixo (tentativa
   // anterior) deixa o Chrome acumular, com o tempo, memória de
@@ -182,7 +182,7 @@ export function HighlightColorPicker({
     const normalizado = normalizarHex(hex);
     const novoHsv = hexParaHsv(normalizado);
     if (novoHsv) setHsv(novoHsv);
-    setHexDigitado(normalizado.slice(1));
+    setHexDigitado(normalizado.replace(/^#/, "").toUpperCase());
   }
 
   function escolher(hex: string) {
@@ -204,7 +204,14 @@ export function HighlightColorPicker({
     <Popover open={aberto} onOpenChange={setAberto}>
       <Tooltip conteudo="Cor (marca-texto ou fonte)">
         <PopoverTrigger asChild>
-          <Button type="button" variante="fantasma" tamanho="sm" className="relative h-8 w-8 p-0" aria-label="Cor do texto">
+          <Button
+            type="button"
+            variante="fantasma"
+            tamanho="sm"
+            onMouseDown={(e) => e.preventDefault()}
+            className="relative h-8 w-8 p-0"
+            aria-label="Cor do texto"
+          >
             {corIndicadorFundo ? (
               <span className="absolute inset-1 -z-10 rounded-md" style={{ backgroundColor: corIndicadorFundo }} />
             ) : null}
@@ -272,8 +279,30 @@ export function HighlightColorPicker({
 
         <div className="space-y-2">
           <p className="text-xs font-medium text-fg-muted">Cor personalizada</p>
-          <QuadradoSaturacaoBrilho hsv={hsv} onMudar={(parcial) => setHsv((atual) => ({ ...atual, ...parcial }))} />
-          <BarraDeMatiz hue={hsv.h} onMudar={(h) => setHsv((atual) => ({ ...atual, h }))} />
+          <QuadradoSaturacaoBrilho
+            hsv={hsv}
+            onMudar={(parcial) => {
+              setHsv((atual) => {
+                const novo = { ...atual, ...parcial };
+                if (!hexFocado) {
+                  setHexDigitado(hsvParaHex(novo).replace(/^#/, "").toUpperCase());
+                }
+                return novo;
+              });
+            }}
+          />
+          <BarraDeMatiz
+            hue={hsv.h}
+            onMudar={(h) => {
+              setHsv((atual) => {
+                const novo = { ...atual, h };
+                if (!hexFocado) {
+                  setHexDigitado(hsvParaHex(novo).replace(/^#/, "").toUpperCase());
+                }
+                return novo;
+              });
+            }}
+          />
 
           <div className="flex items-center gap-2">
             <div
@@ -301,13 +330,29 @@ export function HighlightColorPicker({
               <input
                 value={hexDigitado}
                 onChange={(event) => {
-                  const valor = event.target.value.replace(/[^0-9a-fA-F]/g, "").slice(0, 6);
+                  const valor = event.target.value.replace(/[^0-9a-fA-F]/g, "").slice(0, 6).toUpperCase();
                   setHexDigitado(valor);
-                  if (hexValido(valor)) aplicarHex(valor);
+                  if (valor.length === 6) {
+                    const novoHsv = hexParaHsv("#" + valor);
+                    if (novoHsv) setHsv(novoHsv);
+                  }
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    if (hexValido(hexDigitado)) escolher(hexDigitado);
+                  }
                 }}
                 onFocus={() => setHexFocado(true)}
-                onBlur={() => setHexFocado(false)}
-                placeholder="FF7A00"
+                onBlur={() => {
+                  setHexFocado(false);
+                  if (hexValido(hexDigitado)) {
+                    aplicarHex(hexDigitado);
+                  } else if (hexDigitado.length === 0) {
+                    setHexDigitado(hexAtualDoPicker.replace(/^#/, "").toUpperCase());
+                  }
+                }}
+                placeholder="RRGGBB"
                 maxLength={6}
                 aria-label="Código HEX da cor"
                 // Nome único por instância (idHex) em vez de um nome fixo —
@@ -334,7 +379,9 @@ export function HighlightColorPicker({
               tamanho="sm"
               className="h-8 px-2.5"
               disabled={!hexValido(hexDigitado)}
-              onClick={() => escolher(hexAtualDoPicker)}
+              onClick={() => {
+                if (hexValido(hexDigitado)) escolher(hexDigitado);
+              }}
               aria-label="Aplicar cor personalizada"
             >
               <Check className="h-4 w-4" />

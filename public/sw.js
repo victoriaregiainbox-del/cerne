@@ -7,7 +7,7 @@
 // deixaria parecendo "ao vivo" quando na verdade estariam congeladas na
 // última visita, o que é pior do que uma tela de "sem conexão" clara. Por
 // isso só as páginas públicas abaixo entram em cache.
-const VERSAO = "v1";
+const VERSAO = "v2";
 const CACHE_ESTATICO = `cerne-estatico-${VERSAO}`;
 const CACHE_PAGINAS = `cerne-paginas-${VERSAO}`;
 const URL_OFFLINE = "/offline";

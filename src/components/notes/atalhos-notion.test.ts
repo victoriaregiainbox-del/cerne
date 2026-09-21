@@ -15,6 +15,8 @@ describe("AtalhosNotion", () => {
     mockSetLinkRun?: ReturnType<typeof vi.fn>;
     isLinkActive?: boolean;
     aoAlternarLink?: (editor: Editor) => void;
+    aoAbrirColorPicker?: (editor: Editor) => void;
+    aoChamarMenuFlutuante?: (editor: Editor) => void;
   } = {}) {
     const mockCodeRun = options.mockCodeRun ?? vi.fn().mockReturnValue(true);
     const mockStrikeRun = options.mockStrikeRun ?? vi.fn().mockReturnValue(true);
@@ -50,6 +52,8 @@ describe("AtalhosNotion", () => {
       editor: mockEditor,
       options: {
         aoAlternarLink: options.aoAlternarLink,
+        aoAbrirColorPicker: options.aoAbrirColorPicker,
+        aoChamarMenuFlutuante: options.aoChamarMenuFlutuante,
       },
       name: "atalhosNotion",
       type: "extension",
@@ -346,6 +350,96 @@ describe("AtalhosNotion", () => {
 
       expect(result).toBe(true);
       expect(mockUnsetMarksRun).toHaveBeenCalledTimes(1);
+      expect(preventDefault).toHaveBeenCalled();
+    });
+  });
+
+  describe("Abrir Pop-up do Seletor de Cores (Ctrl+Alt+H / Alt+Shift+H)", () => {
+    it("chama aoAbrirColorPicker com Ctrl + Alt + H", () => {
+      const mockAoAbrir = vi.fn();
+      const { dispararKeyDown, mockEditor } = setupPlugin({ aoAbrirColorPicker: mockAoAbrir });
+      const { event, preventDefault, stopPropagation } = criarEvento({
+        ctrlKey: true,
+        altKey: true,
+        code: "KeyH",
+        key: "h",
+      });
+
+      const result = dispararKeyDown(event);
+
+      expect(result).toBe(true);
+      expect(mockAoAbrir).toHaveBeenCalledWith(mockEditor);
+      expect(preventDefault).toHaveBeenCalled();
+      expect(stopPropagation).toHaveBeenCalled();
+    });
+
+    it("chama aoAbrirColorPicker com Alt + Shift + H", () => {
+      const mockAoAbrir = vi.fn();
+      const { dispararKeyDown, mockEditor } = setupPlugin({ aoAbrirColorPicker: mockAoAbrir });
+      const { event, preventDefault } = criarEvento({
+        altKey: true,
+        shiftKey: true,
+        code: "KeyH",
+        key: "h",
+      });
+
+      const result = dispararKeyDown(event);
+
+      expect(result).toBe(true);
+      expect(mockAoAbrir).toHaveBeenCalledWith(mockEditor);
+      expect(preventDefault).toHaveBeenCalled();
+    });
+
+    it("NÃO aciona aoAbrirColorPicker com Ctrl + Shift + H puro (preserva atalho de aplicação rápida)", () => {
+      const mockAoAbrir = vi.fn();
+      const { dispararKeyDown } = setupPlugin({ aoAbrirColorPicker: mockAoAbrir });
+      const { event, preventDefault } = criarEvento({
+        ctrlKey: true,
+        shiftKey: true,
+        code: "KeyH",
+        key: "h",
+      });
+
+      const result = dispararKeyDown(event);
+
+      expect(result).toBe(false);
+      expect(mockAoAbrir).not.toHaveBeenCalled();
+      expect(preventDefault).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Chamar / Alternar Menu Flutuante (Ctrl+Alt+M / Alt+M)", () => {
+    it("chama aoChamarMenuFlutuante com Ctrl + Alt + M", () => {
+      const mockAoChamar = vi.fn();
+      const { dispararKeyDown, mockEditor } = setupPlugin({ aoChamarMenuFlutuante: mockAoChamar });
+      const { event, preventDefault, stopPropagation } = criarEvento({
+        ctrlKey: true,
+        altKey: true,
+        code: "KeyM",
+        key: "m",
+      });
+
+      const result = dispararKeyDown(event);
+
+      expect(result).toBe(true);
+      expect(mockAoChamar).toHaveBeenCalledWith(mockEditor);
+      expect(preventDefault).toHaveBeenCalled();
+      expect(stopPropagation).toHaveBeenCalled();
+    });
+
+    it("chama aoChamarMenuFlutuante com Alt + M", () => {
+      const mockAoChamar = vi.fn();
+      const { dispararKeyDown, mockEditor } = setupPlugin({ aoChamarMenuFlutuante: mockAoChamar });
+      const { event, preventDefault } = criarEvento({
+        altKey: true,
+        code: "KeyM",
+        key: "m",
+      });
+
+      const result = dispararKeyDown(event);
+
+      expect(result).toBe(true);
+      expect(mockAoChamar).toHaveBeenCalledWith(mockEditor);
       expect(preventDefault).toHaveBeenCalled();
     });
   });

@@ -26,6 +26,7 @@ import {
   Unlink,
   ChevronRight,
   SeparatorHorizontal,
+  Type,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -66,6 +67,8 @@ interface RichTextEditorProps {
 // componente com editavel=false em vez de um renderizador em separado.
 export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSairDoFoco, className }: RichTextEditorProps) {
   const [menuOcultoManualmente, setMenuOcultoManualmente] = useState(false);
+  const [menuForcadoPorAtalho, setMenuForcadoPorAtalho] = useState(false);
+  const [colorPickerAberto, setColorPickerAberto] = useState(false);
 
   const editor = useEditor({
     // O codeBlock padrão do StarterKit continua ativo (não desabilitado) só
@@ -83,7 +86,18 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
       AtalhoDeTitulo,
       AtalhoSeparador,
       AtalhoDeLista,
-      AtalhosNotion.configure({ aoAlternarLink: alternarLink }),
+      AtalhosNotion.configure({
+        aoAlternarLink: alternarLink,
+        aoAbrirColorPicker: () => {
+          setMenuOcultoManualmente(false);
+          setMenuForcadoPorAtalho(true);
+          setColorPickerAberto(true);
+        },
+        aoChamarMenuFlutuante: () => {
+          setMenuOcultoManualmente(false);
+          setMenuForcadoPorAtalho((v) => !v);
+        },
+      }),
     ],
     content: conteudoInicial ?? CONTEUDO_ANOTACAO_VAZIA,
     editable: editavel,
@@ -96,17 +110,16 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
         keydown: (_view, event) => {
           if (event.key === "Escape") {
             setMenuOcultoManualmente(true);
+            setMenuForcadoPorAtalho(false);
+            setColorPickerAberto(false);
             return true;
           }
           return false;
         },
-        click: (view) => {
+        click: () => {
+          // Se o usuário clicar sem selecionar nenhum texto, fecha o menu forçado
           setMenuOcultoManualmente(false);
-          setTimeout(() => {
-            if (!view.isDestroyed) {
-              view.dispatch(view.state.tr.setMeta("bubbleMenu", "show"));
-            }
-          }, 10);
+          setMenuForcadoPorAtalho(false);
           return false;
         },
       },
@@ -114,24 +127,52 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
     onSelectionUpdate: ({ editor: editorAtual }) => {
       if (!editorAtual.state.selection.empty) {
         setMenuOcultoManualmente(false);
+      } else {
+        // Ao desmarcar texto sem seletor de cor ativo, reseta o estado de atalho
+        if (!colorPickerAberto) {
+          setMenuForcadoPorAtalho(false);
+        }
       }
     },
-    onFocus: ({ editor: editorAtual }) => {
+    onFocus: () => {
       setMenuOcultoManualmente(false);
-      setTimeout(() => {
-        if (editorAtual && !editorAtual.isDestroyed) {
-          editorAtual.view.dispatch(editorAtual.state.tr.setMeta("bubbleMenu", "show"));
-        }
-      }, 10);
     },
     onUpdate: ({ editor: editorAtual }) => {
       onMudar?.(editorAtual.getJSON());
     },
     onBlur: () => {
       setMenuOcultoManualmente(false);
+      setMenuForcadoPorAtalho(false);
       onSairDoFoco?.();
     },
   });
+
+  // Atualiza a posição do bubble menu imediatamente ao acionar atalho de menu ou paleta
+  useEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    if (menuForcadoPorAtalho || colorPickerAberto) {
+      editor.view.dispatch(editor.state.tr.setMeta("bubbleMenu", "show"));
+    }
+  }, [menuForcadoPorAtalho, colorPickerAberto, editor]);
+
+  // Listener global para eventos do portal (ex: menus acionados via atalhos do sistema)
+  useEffect(() => {
+    function tratarAbrirColorPicker() {
+      setMenuOcultoManualmente(false);
+      setMenuForcadoPorAtalho(true);
+      setColorPickerAberto(true);
+    }
+    function tratarAbrirMenu() {
+      setMenuOcultoManualmente(false);
+      setMenuForcadoPorAtalho((v) => !v);
+    }
+    window.addEventListener("cerne:abrir-color-picker", tratarAbrirColorPicker);
+    window.addEventListener("cerne:abrir-menu-flutuante", tratarAbrirMenu);
+    return () => {
+      window.removeEventListener("cerne:abrir-color-picker", tratarAbrirColorPicker);
+      window.removeEventListener("cerne:abrir-menu-flutuante", tratarAbrirMenu);
+    };
+  }, []);
 
   // Sincroniza se o conteúdo inicial chegar depois da montagem (ex.: a
   // anotação existente ainda estava carregando quando o editor montou).
@@ -155,23 +196,35 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
           shouldShow={({ editor: editorInstancia, view }) => {
             if (!editorInstancia.isEditable) return false;
             if (editorInstancia.isActive("codeMirrorBlock")) return false;
-            if (menuOcultoManualmente && view.state.selection.empty) return false;
+            if (menuOcultoManualmente) return false;
+
+            const temSelecao = !view.state.selection.empty;
             const popoverAtivo =
-              typeof document !== "undefined" &&
-              !!document.querySelector("[data-radix-popper-content-wrapper]");
-            return view.hasFocus() || popoverAtivo;
+              colorPickerAberto ||
+              (typeof document !== "undefined" &&
+                !!document.querySelector("[data-radix-popper-content-wrapper]"));
+
+            // Exibe estritamente quando há texto selecionado, atalho pressionado ou popover aberto
+            return temSelecao || menuForcadoPorAtalho || popoverAtivo;
           }}
           onMouseDown={(e) => {
             const tag = (e.target as HTMLElement)?.tagName;
             if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
           }}
-          className="z-50 flex min-w-[220px] flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-md"
+          className="z-50 flex w-[240px] flex-col gap-1 rounded-xl border border-border bg-surface p-1.5 shadow-xl"
         >
           <SeletorDeBloco editor={editor} />
           <div className="h-px bg-border" aria-hidden="true" />
-          <div className="flex flex-wrap items-center gap-0.5">
-            <BarraDeFormatacaoInline editor={editor} />
-          </div>
+          <BarraDeFormatacaoFlutuante
+            editor={editor}
+            colorPickerAberto={colorPickerAberto}
+            onColorPickerOpenChange={(aberto) => {
+              setColorPickerAberto(aberto);
+              if (!aberto && editor.state.selection.empty) {
+                setMenuForcadoPorAtalho(false);
+              }
+            }}
+          />
         </BubbleMenu>
       ) : null}
       <EditorContent editor={editor} />
@@ -179,10 +232,157 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
   );
 }
 
-// Ações de formatação — compartilhadas de forma idêntica entre a barra fixa
-// no topo do editor e o menu flutuante (BubbleMenu) exibido ao clicar ou
-// selecionar texto. Todas as opções possuem atalhos de teclado e tooltips claros.
-function BarraDeFormatacaoInline({ editor }: { editor: Editor }) {
+// Menu flutuante compacto estilo Notion (Print 2):
+// Card de ~240px com seletor de bloco no topo e grid compacto de botões em 3 linhas
+function BarraDeFormatacaoFlutuante({
+  editor,
+  colorPickerAberto,
+  onColorPickerOpenChange,
+}: {
+  editor: Editor;
+  colorPickerAberto?: boolean;
+  onColorPickerOpenChange?: (aberto: boolean) => void;
+}) {
+  return (
+    <div className="grid grid-cols-5 gap-1">
+      {/* Linha 1: Cores e formatação básica de texto */}
+      <HighlightColorPicker
+        corFundoAtual={(editor.getAttributes("highlight").color as string | undefined) ?? null}
+        corTextoAtual={(editor.getAttributes("textStyle").color as string | undefined) ?? null}
+        onEscolherFundo={(rgba) => editor.chain().focus().setHighlight({ color: rgba }).run()}
+        onEscolherTexto={(hex) => editor.chain().focus().setColor(hex).run()}
+        onLimparTudo={() => editor.chain().focus().unsetHighlight().unsetColor().run()}
+        aberto={colorPickerAberto}
+        onOpenChange={onColorPickerOpenChange}
+        classNameTrigger="w-full"
+      />
+      <BotaoFormato
+        rotulo="Negrito (Ctrl+B)"
+        ativo={editor.isActive("bold")}
+        aoClicar={() => editor.chain().focus().toggleBold().run()}
+        className="w-full"
+      >
+        <BoldIcon className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Itálico (Ctrl+I)"
+        ativo={editor.isActive("italic")}
+        aoClicar={() => editor.chain().focus().toggleItalic().run()}
+        className="w-full"
+      >
+        <ItalicIcon className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Sublinhado (Ctrl+U)"
+        ativo={editor.isActive("underline")}
+        aoClicar={() => editor.chain().focus().toggleUnderline().run()}
+        className="w-full"
+      >
+        <UnderlineIcon className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Limpar formatação (Ctrl+\)"
+        aoClicar={() => editor.chain().focus().unsetAllMarks().run()}
+        className="w-full"
+      >
+        <RemoveFormatting className="h-4 w-4" />
+      </BotaoFormato>
+
+      {/* Linha 2: Links e elementos inline / blocos */}
+      <BotaoFormato
+        rotulo={editor.isActive("link") ? "Remover link (Ctrl+K)" : "Inserir link (Ctrl+K)"}
+        ativo={editor.isActive("link")}
+        aoClicar={() => alternarLink(editor)}
+        className="w-full"
+      >
+        {editor.isActive("link") ? <Unlink className="h-4 w-4" /> : <LinkIcon className="h-4 w-4" />}
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Tachado (Ctrl+Shift+S)"
+        ativo={editor.isActive("strike")}
+        aoClicar={() => editor.chain().focus().toggleStrike().run()}
+        className="w-full"
+      >
+        <Strikethrough className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Código inline (Ctrl+E)"
+        ativo={editor.isActive("code")}
+        aoClicar={() => editor.chain().focus().toggleCode().run()}
+        className="w-full"
+      >
+        <CodeIcon className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Citação (Ctrl+Shift+4 ou >)"
+        ativo={editor.isActive("blockquote")}
+        aoClicar={() => editor.chain().focus().toggleBlockquote().run()}
+        className="w-full"
+      >
+        <Quote className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Bloco de código (Ctrl+Shift+C ou ```)"
+        ativo={editor.isActive("codeMirrorBlock")}
+        aoClicar={() =>
+          editor
+            .chain()
+            .focus()
+            .insertContent({ type: "codeMirrorBlock", attrs: { code: "", language: "javascript" } })
+            .run()
+        }
+        className="w-full"
+      >
+        <Code2 className="h-4 w-4" />
+      </BotaoFormato>
+
+      {/* Linha 3: Listas, Separador e Títulos rápidos */}
+      <BotaoFormato
+        rotulo="Lista com marcadores (Ctrl+Shift+8 ou 5)"
+        ativo={editor.isActive("bulletList")}
+        aoClicar={() => editor.chain().focus().toggleBulletList().run()}
+        className="w-full"
+      >
+        <List className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Lista numerada (Ctrl+Shift+7 ou 6)"
+        ativo={editor.isActive("orderedList")}
+        aoClicar={() => editor.chain().focus().toggleOrderedList().run()}
+        className="w-full"
+      >
+        <ListOrdered className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Separador (Ctrl+Shift+- ou ---)"
+        ativo={editor.isActive("horizontalRule")}
+        aoClicar={() => editor.chain().focus().setHorizontalRule().run()}
+        className="w-full"
+      >
+        <SeparatorHorizontal className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Título 1 (Ctrl+Alt+1 ou Ctrl+Shift+1)"
+        ativo={editor.isActive("heading", { level: 1 })}
+        aoClicar={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+        className="w-full"
+      >
+        <Heading1 className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Título 2 (Ctrl+Alt+2 ou Ctrl+Shift+2)"
+        ativo={editor.isActive("heading", { level: 2 })}
+        aoClicar={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+        className="w-full"
+      >
+        <Heading2 className="h-4 w-4" />
+      </BotaoFormato>
+    </div>
+  );
+}
+
+// Barra de formatação fixa no topo do editor
+function BarraDeFormatacaoFixa({ editor }: { editor: Editor }) {
   return (
     <>
       <BotaoFormato
@@ -315,62 +515,136 @@ function BarraDeFormatacaoInline({ editor }: { editor: Editor }) {
   );
 }
 
-const NIVEIS_DE_TITULO = [1, 2, 3] as const;
-const OPCOES_DE_BLOCO: {
-  nivel: (typeof NIVEIS_DE_TITULO)[number] | null;
-  rotulo: string;
-  atalho: string;
-}[] = [
-  { nivel: null, rotulo: "Parágrafo", atalho: "Ctrl+Alt+0" },
-  { nivel: 1, rotulo: "Título 1", atalho: "Ctrl+Alt+1" },
-  { nivel: 2, rotulo: "Título 2", atalho: "Ctrl+Alt+2" },
-  { nivel: 3, rotulo: "Título 3", atalho: "Ctrl+Alt+3" },
+const ITENS_DE_BLOCO = [
+  {
+    tipo: "paragraph",
+    rotulo: "Texto normal",
+    atalho: "Ctrl+Alt+0",
+    icone: Type,
+    ativo: (editor: Editor) =>
+      !editor.isActive("heading") &&
+      !editor.isActive("bulletList") &&
+      !editor.isActive("orderedList") &&
+      !editor.isActive("blockquote") &&
+      !editor.isActive("codeMirrorBlock"),
+    aplicar: (editor: Editor) => editor.chain().focus().setParagraph().run(),
+  },
+  {
+    tipo: "heading-1",
+    rotulo: "Título 1",
+    atalho: "Ctrl+Alt+1",
+    icone: Heading1,
+    ativo: (editor: Editor) => editor.isActive("heading", { level: 1 }),
+    aplicar: (editor: Editor) => editor.chain().focus().toggleHeading({ level: 1 }).run(),
+  },
+  {
+    tipo: "heading-2",
+    rotulo: "Título 2",
+    atalho: "Ctrl+Alt+2",
+    icone: Heading2,
+    ativo: (editor: Editor) => editor.isActive("heading", { level: 2 }),
+    aplicar: (editor: Editor) => editor.chain().focus().toggleHeading({ level: 2 }).run(),
+  },
+  {
+    tipo: "heading-3",
+    rotulo: "Título 3",
+    atalho: "Ctrl+Alt+3",
+    icone: Heading3,
+    ativo: (editor: Editor) => editor.isActive("heading", { level: 3 }),
+    aplicar: (editor: Editor) => editor.chain().focus().toggleHeading({ level: 3 }).run(),
+  },
+  {
+    tipo: "bulletList",
+    rotulo: "Lista com marcadores",
+    atalho: "Ctrl+Shift+8",
+    icone: List,
+    ativo: (editor: Editor) => editor.isActive("bulletList"),
+    aplicar: (editor: Editor) => editor.chain().focus().toggleBulletList().run(),
+  },
+  {
+    tipo: "orderedList",
+    rotulo: "Lista numerada",
+    atalho: "Ctrl+Shift+7",
+    icone: ListOrdered,
+    ativo: (editor: Editor) => editor.isActive("orderedList"),
+    aplicar: (editor: Editor) => editor.chain().focus().toggleOrderedList().run(),
+  },
+  {
+    tipo: "blockquote",
+    rotulo: "Citação",
+    atalho: "Ctrl+Shift+4",
+    icone: Quote,
+    ativo: (editor: Editor) => editor.isActive("blockquote"),
+    aplicar: (editor: Editor) => editor.chain().focus().toggleBlockquote().run(),
+  },
+  {
+    tipo: "codeMirrorBlock",
+    rotulo: "Bloco de código",
+    atalho: "Ctrl+Shift+C",
+    icone: Code2,
+    ativo: (editor: Editor) => editor.isActive("codeMirrorBlock"),
+    aplicar: (editor: Editor) =>
+      editor
+        .chain()
+        .focus()
+        .insertContent({ type: "codeMirrorBlock", attrs: { code: "", language: "javascript" } })
+        .run(),
+  },
 ];
 
 // Indicador/seletor do tipo do bloco atual no topo do menu flutuante (ex.:
-// "Título 1 ›"), do jeito que editores como o Notion mostram no menu que
-// aparece ao selecionar texto — clicar abre a lista de tipos disponíveis.
+// "Texto normal ›" ou "Título 1 ›"), estilizado exatamente como o Notion
 function SeletorDeBloco({ editor }: { editor: Editor }) {
   const [aberto, setAberto] = useState(false);
-  const nivelAtual = NIVEIS_DE_TITULO.find((nivel) => editor.isActive("heading", { level: nivel })) ?? null;
-  const rotuloAtual = OPCOES_DE_BLOCO.find((opcao) => opcao.nivel === nivelAtual)?.rotulo ?? "Parágrafo";
-
-  function aplicar(nivel: (typeof NIVEIS_DE_TITULO)[number] | null) {
-    if (nivel === null) editor.chain().focus().setParagraph().run();
-    else editor.chain().focus().toggleHeading({ level: nivel }).run();
-    setAberto(false);
-  }
+  const itemAtual = ITENS_DE_BLOCO.find((item) => item.ativo(editor)) ?? ITENS_DE_BLOCO[0];
+  const IconeAtual = itemAtual.icone;
 
   return (
     <Popover open={aberto} onOpenChange={setAberto}>
-      <Tooltip conteudo="Tipo do bloco (Ctrl+Alt+0/1/2/3)">
+      <Tooltip conteudo="Transformar bloco (Ctrl+Alt+0/1/2/3...)">
         <PopoverTrigger asChild>
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
-            className="flex items-center justify-between gap-1 rounded-md px-2 py-1.5 text-left text-sm font-medium text-fg hover:bg-bg-subtle"
+            className="flex w-full items-center justify-between gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-fg hover:bg-bg-subtle transition-colors"
           >
-            {rotuloAtual}
+            <div className="flex items-center gap-2 truncate">
+              <IconeAtual className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
+              <span className="truncate">{itemAtual.rotulo}</span>
+            </div>
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
           </button>
         </PopoverTrigger>
       </Tooltip>
-      <PopoverContent align="start" className="w-52 p-1">
-        {OPCOES_DE_BLOCO.map((opcao) => (
-          <button
-            key={opcao.rotulo}
-            type="button"
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => aplicar(opcao.nivel)}
-            className={cn(
-              "flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm hover:bg-bg-subtle",
-              opcao.nivel === nivelAtual ? "font-medium text-primary" : "text-fg"
-            )}
-          >
-            <span>{opcao.rotulo}</span>
-            <span className="text-xs text-fg-subtle">{opcao.atalho}</span>
-          </button>
-        ))}
+      <PopoverContent align="start" className="w-56 p-1">
+        <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-fg-subtle">
+          Transformar em
+        </div>
+        {ITENS_DE_BLOCO.map((item) => {
+          const Icone = item.icone;
+          const ativo = item.ativo(editor);
+          return (
+            <button
+              key={item.tipo}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                item.aplicar(editor);
+                setAberto(false);
+              }}
+              className={cn(
+                "flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-bg-subtle",
+                ativo ? "bg-primary-soft-bg font-medium text-primary" : "text-fg"
+              )}
+            >
+              <div className="flex items-center gap-2 truncate">
+                <Icone className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
+                <span className="truncate">{item.rotulo}</span>
+              </div>
+              <span className="shrink-0 text-[10px] text-fg-subtle">{item.atalho}</span>
+            </button>
+          );
+        })}
       </PopoverContent>
     </Popover>
   );
@@ -391,11 +665,13 @@ function BotaoFormato({
   aoClicar,
   rotulo,
   children,
+  className,
 }: {
   ativo?: boolean;
   aoClicar: () => void;
   rotulo: string;
   children: ReactNode;
+  className?: string;
 }) {
   return (
     <Tooltip conteudo={rotulo}>
@@ -405,7 +681,7 @@ function BotaoFormato({
         tamanho="sm"
         onMouseDown={(e) => e.preventDefault()}
         onClick={aoClicar}
-        className={cn("h-8 w-8 p-0", ativo ? "bg-primary-soft-bg text-primary-soft-fg" : "")}
+        className={cn("h-8 w-8 p-0", ativo ? "bg-primary-soft-bg text-primary-soft-fg" : "", className)}
         aria-label={rotulo}
         aria-pressed={ativo}
       >
@@ -418,7 +694,7 @@ function BotaoFormato({
 function EditorToolbar({ editor }: { editor: Editor }) {
   return (
     <div className="flex flex-wrap items-center gap-1 border-b border-border bg-bg-subtle p-1.5">
-      <BarraDeFormatacaoInline editor={editor} />
+      <BarraDeFormatacaoFixa editor={editor} />
     </div>
   );
 }

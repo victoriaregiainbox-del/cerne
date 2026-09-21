@@ -4,6 +4,8 @@ import type { Editor } from "@tiptap/core";
 
 export interface AtalhosNotionOptions {
   aoAlternarLink?: (editor: Editor) => void;
+  aoAbrirColorPicker?: (editor: Editor) => void;
+  aoChamarMenuFlutuante?: (editor: Editor) => void;
 }
 
 // Atalhos de teclado estilo Notion para todas as funções de texto:
@@ -13,6 +15,8 @@ export interface AtalhosNotionOptions {
 // 4. Citação: Ctrl/Cmd + Shift + 4 ou Ctrl/Cmd + Shift + 9 (ou Ctrl/Cmd + Alt + 4)
 // 5. Bloco de código: Ctrl/Cmd + Shift + C ou Ctrl/Cmd + Alt + C
 // 6. Limpar formatação: Ctrl/Cmd + \
+// 7. Abrir Pop-up do Seletor de Cores: Ctrl/Cmd + Alt + H ou Alt + Shift + H (sem colidir com Ctrl+Shift+H rápido)
+// 8. Chamar Menu Flutuante: Ctrl/Cmd + Alt + M ou Alt + M
 //
 // Usamos handleKeyDown no ProseMirror inspecionando event.code e event.key para
 // garantir funcionamento 100% confiável independente de layout de teclado (ABNT2, US, etc.)
@@ -24,6 +28,8 @@ export const AtalhosNotion = Extension.create<AtalhosNotionOptions>({
   addOptions() {
     return {
       aoAlternarLink: undefined,
+      aoAbrirColorPicker: undefined,
+      aoChamarMenuFlutuante: undefined,
     };
   },
 
@@ -37,12 +43,49 @@ export const AtalhosNotion = Extension.create<AtalhosNotionOptions>({
         props: {
           handleKeyDown(_view, event) {
             const hasMod = event.ctrlKey || event.metaKey;
-            if (!hasMod) return false;
-
             const hasAlt = event.altKey;
             const hasShift = event.shiftKey;
+            if (!hasMod && !hasAlt) return false;
+
             const code = event.code;
             const key = event.key;
+
+            // 7. Abrir Pop-up do Seletor de Cores: Ctrl/Cmd + Alt + H ou Alt + Shift + H ou Ctrl/Cmd + Alt + P
+            // (diferente de Ctrl + Shift + H que apenas aplica a última cor rapidamente)
+            const isH = code === "KeyH" || key.toLowerCase() === "h";
+            const isP = code === "KeyP" || key.toLowerCase() === "p";
+            const isAbrirColorPicker =
+              ((hasMod && hasAlt && isH) || (hasAlt && hasShift && isH)) ||
+              (hasMod && (hasAlt || hasShift) && isP);
+
+            if (isAbrirColorPicker) {
+              event.preventDefault();
+              event.stopPropagation();
+              if (options.aoAbrirColorPicker) {
+                options.aoAbrirColorPicker(editor);
+              } else if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("cerne:abrir-color-picker"));
+              }
+              return true;
+            }
+
+            // 8. Chamar / Alternar Menu Flutuante: Ctrl/Cmd + Alt + M ou Alt + M ou Ctrl/Cmd + Shift + M
+            const isM = code === "KeyM" || key.toLowerCase() === "m";
+            const isChamarMenu = (hasMod && (hasAlt || hasShift) && isM) || (hasAlt && isM);
+
+            if (isChamarMenu) {
+              event.preventDefault();
+              event.stopPropagation();
+              if (options.aoChamarMenuFlutuante) {
+                options.aoChamarMenuFlutuante(editor);
+              } else if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("cerne:abrir-menu-flutuante"));
+              }
+              return true;
+            }
+
+            // Daqui em diante, todos os atalhos de formatação exigem Ctrl ou Cmd
+            if (!hasMod) return false;
 
             // 1. Link: Ctrl/Cmd + K (sem Alt nem Shift)
             if (!hasAlt && !hasShift && (code === "KeyK" || key.toLowerCase() === "k")) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Highlighter, Check, Ban } from "lucide-react";
+import { Check, Ban } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -146,14 +146,26 @@ export function HighlightColorPicker({
   onEscolherFundo,
   onEscolherTexto,
   onLimparTudo,
+  aberto: abertoControlado,
+  onOpenChange: onOpenChangeControlado,
+  classNameTrigger,
 }: {
   corFundoAtual: string | null;
   corTextoAtual: string | null;
   onEscolherFundo: (rgba: string) => void;
   onEscolherTexto: (hex: string) => void;
   onLimparTudo: () => void;
+  aberto?: boolean;
+  onOpenChange?: (aberto: boolean) => void;
+  classNameTrigger?: string;
 }) {
-  const [aberto, setAberto] = useState(false);
+  const [abertoInterno, setAbertoInterno] = useState(false);
+  const aberto = abertoControlado !== undefined ? abertoControlado : abertoInterno;
+  const setAberto = (novoAberto: boolean) => {
+    setAbertoInterno(novoAberto);
+    onOpenChangeControlado?.(novoAberto);
+  };
+
   const [modo, setModo] = useState<ModoDeCor>("fundo");
   const [hsv, setHsv] = useState<HSV>({ h: 262, s: 84, v: 97 });
   const [hexDigitado, setHexDigitado] = useState("A855F7");
@@ -166,6 +178,15 @@ export function HighlightColorPicker({
   // navegador nada pra lembrar nesse campo especificamente.
   const idHex = useId();
   const [hexFocado, setHexFocado] = useState(false);
+
+  useEffect(() => {
+    function tratarEventoAbrir() {
+      setAbertoInterno(true);
+      onOpenChangeControlado?.(true);
+    }
+    window.addEventListener("cerne:abrir-color-picker", tratarEventoAbrir);
+    return () => window.removeEventListener("cerne:abrir-color-picker", tratarEventoAbrir);
+  }, [onOpenChangeControlado]);
 
   useEffect(() => {
     // Sincroniza com o localStorage (sistema externo) ao abrir o popover —
@@ -202,20 +223,26 @@ export function HighlightColorPicker({
 
   return (
     <Popover open={aberto} onOpenChange={setAberto}>
-      <Tooltip conteudo="Cor e destaque (Ctrl+Shift+H)">
+      <Tooltip conteudo="Cor e destaque (Ctrl+Shift+H rápido, Ctrl+Alt+H paleta)">
         <PopoverTrigger asChild>
           <Button
             type="button"
             variante="fantasma"
             tamanho="sm"
             onMouseDown={(e) => e.preventDefault()}
-            className="relative h-8 w-8 p-0"
-            aria-label="Cor do texto"
+            className={cn("relative h-8 w-8 p-0", classNameTrigger)}
+            aria-label="Cor e destaque"
           >
             {corIndicadorFundo ? (
               <span className="absolute inset-1 -z-10 rounded-md" style={{ backgroundColor: corIndicadorFundo }} />
             ) : null}
-            <Highlighter className="h-4 w-4" style={corIndicadorTexto ? { color: corIndicadorTexto } : undefined} />
+            <span className="flex flex-col items-center justify-center leading-none font-bold text-xs">
+              <span style={corIndicadorTexto ? { color: corIndicadorTexto } : undefined}>A</span>
+              <span
+                className="mt-0.5 h-0.5 w-3.5 rounded-full"
+                style={{ backgroundColor: corIndicadorTexto || corIndicadorFundo || "currentColor" }}
+              />
+            </span>
           </Button>
         </PopoverTrigger>
       </Tooltip>

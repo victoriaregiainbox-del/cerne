@@ -37,6 +37,7 @@ import { HighlightColorPicker } from "@/components/notes/highlight-color-picker"
 import { AtalhoUltimaCor } from "@/components/notes/atalho-ultima-cor";
 import { AtalhoDeTitulo } from "@/components/notes/atalho-de-titulo";
 import { AtalhoSeparador } from "@/components/notes/atalho-separador";
+import { AtalhoDeLista } from "@/components/notes/atalho-de-lista";
 
 export const CONTEUDO_ANOTACAO_VAZIA: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -63,6 +64,8 @@ interface RichTextEditorProps {
 // (Note.contentJson), então uma anotação somente-leitura usa este mesmo
 // componente com editavel=false em vez de um renderizador em separado.
 export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSairDoFoco, className }: RichTextEditorProps) {
+  const [menuOcultoManualmente, setMenuOcultoManualmente] = useState(false);
+
   const editor = useEditor({
     // O codeBlock padrão do StarterKit continua ativo (não desabilitado) só
     // para que anotações antigas que já tenham um bloco desse tipo salvo
@@ -78,6 +81,7 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
       AtalhoUltimaCor,
       AtalhoDeTitulo,
       AtalhoSeparador,
+      AtalhoDeLista,
     ],
     content: conteudoInicial ?? CONTEUDO_ANOTACAO_VAZIA,
     editable: editavel,
@@ -86,11 +90,33 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
       attributes: {
         class: "tiptap-conteudo min-h-[220px] px-4 py-3 text-sm outline-none",
       },
+      handleDOMEvents: {
+        keydown: (_view, event) => {
+          if (event.key === "Escape") {
+            setMenuOcultoManualmente(true);
+            return true;
+          }
+          return false;
+        },
+        click: () => {
+          setMenuOcultoManualmente(false);
+          return false;
+        },
+      },
+    },
+    onSelectionUpdate: ({ editor: editorAtual }) => {
+      if (!editorAtual.state.selection.empty) {
+        setMenuOcultoManualmente(false);
+      }
+    },
+    onFocus: () => {
+      setMenuOcultoManualmente(false);
     },
     onUpdate: ({ editor: editorAtual }) => {
       onMudar?.(editorAtual.getJSON());
     },
     onBlur: () => {
+      setMenuOcultoManualmente(false);
       onSairDoFoco?.();
     },
   });
@@ -113,6 +139,15 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
         <BubbleMenu
           editor={editor}
           updateDelay={0}
+          shouldShow={({ editor: editorInstancia, view }) => {
+            if (!editorInstancia.isEditable) return false;
+            if (editorInstancia.isActive("codeMirrorBlock")) return false;
+            if (menuOcultoManualmente && view.state.selection.empty) return false;
+            const popoverAtivo =
+              typeof document !== "undefined" &&
+              !!document.querySelector("[data-radix-popper-content-wrapper]");
+            return view.hasFocus() || popoverAtivo;
+          }}
           onMouseDown={(e) => {
             const tag = (e.target as HTMLElement)?.tagName;
             if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
@@ -164,6 +199,20 @@ function BarraDeFormatacaoInline({ editor }: { editor: Editor }) {
         onEscolherTexto={(hex) => editor.chain().focus().setColor(hex).run()}
         onLimparTudo={() => editor.chain().focus().unsetHighlight().unsetColor().run()}
       />
+      <BotaoFormato
+        rotulo="Lista com marcadores (Ctrl+Shift+8 ou 5)"
+        ativo={editor.isActive("bulletList")}
+        aoClicar={() => editor.chain().focus().toggleBulletList().run()}
+      >
+        <List className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Lista numerada (Ctrl+Shift+7 ou 6)"
+        ativo={editor.isActive("orderedList")}
+        aoClicar={() => editor.chain().focus().toggleOrderedList().run()}
+      >
+        <ListOrdered className="h-4 w-4" />
+      </BotaoFormato>
       <BotaoFormato
         rotulo={editor.isActive("link") ? "Remover link" : "Inserir link"}
         ativo={editor.isActive("link")}
@@ -328,14 +377,14 @@ function EditorToolbar({ editor }: { editor: Editor }) {
       <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
 
       <BotaoFormato
-        rotulo="Lista com marcadores"
+        rotulo="Lista com marcadores (Ctrl+Shift+8 ou 5)"
         ativo={editor.isActive("bulletList")}
         aoClicar={() => editor.chain().focus().toggleBulletList().run()}
       >
         <List className="h-4 w-4" />
       </BotaoFormato>
       <BotaoFormato
-        rotulo="Lista numerada"
+        rotulo="Lista numerada (Ctrl+Shift+7 ou 6)"
         ativo={editor.isActive("orderedList")}
         aoClicar={() => editor.chain().focus().toggleOrderedList().run()}
       >

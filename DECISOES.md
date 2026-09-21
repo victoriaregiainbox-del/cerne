@@ -214,6 +214,19 @@ Implementação de divisor de conteúdo idêntico ao do Notion no editor de anot
 - **Inserção via Markdown:** Digitar `---` em uma linha vazia aciona a conversão imediata para separador (regra de input do Tiptap).
 - **Botão na barra de ferramentas:** Ícone `SeparatorHorizontal` da `lucide-react` adicionado ao `EditorToolbar`, com tooltip explicativo (`Separador (Ctrl+Shift+- ou ---)`) e `onMouseDown` com `preventDefault` para preservar a estabilidade de foco.
 
+## Atalhos para listas e barra flutuante ao clicar na área de texto
+
+Atendimento à solicitação de usabilidade no editor de anotações:
+- **Atalhos ergonômicos para listas (Notion + Google Docs):**
+  - **Lista com marcadores:** Disponibilizados `Ctrl/Cmd + Shift + 8` (padrão Google Docs/Word, pois Shift+8 é `*`), `Ctrl/Cmd + Shift + 5` (padrão Notion) e variantes com `Alt` e teclado numérico (`Numpad8` e `Numpad5`). Ao acionar em um item que já é lista com marcadores, ele é revertido a parágrafo normal.
+  - **Lista numerada:** Disponibilizados `Ctrl/Cmd + Shift + 7` (padrão Google Docs/Word), `Ctrl/Cmd + Shift + 6` (padrão Notion) e variantes com `Alt` e teclado numérico (`Numpad7` e `Numpad6`). Ao acionar em um item que já é lista numerada, ele é revertido a parágrafo normal.
+  - Implementado em `src/components/notes/atalho-de-lista.ts` via plugin ProseMirror (`handleKeyDown`) com checagem de código físico (`event.code`) e caractere (`event.key`), prevenindo qualquer colisão com atalhos de sistema/navegador.
+- **Barra flutuante de formatação ativa ao clicar (sem seleção obrigatória):**
+  - O `shouldShow` do `BubbleMenu` foi estendido para exibir a barra flutuante sempre que o editor estiver focado (`view.hasFocus()`), mesmo com a seleção de texto vazia (`selection.empty`), exceto quando dentro de blocos de código `codeMirrorBlock`.
+  - A barra flutuante se posiciona suavemente logo acima da linha onde o cursor estiver posicionado, permitindo ao usuário alternar títulos, listas ou aplicar estilos inline sem precisar rolar a tela de volta ao topo da página.
+  - Para conforto de digitação, a tecla `Escape` oculta a barra temporariamente na posição atual; clicar novamente na área de digitação ou selecionar texto restaura a exibição imediatamente.
+- **Botões de lista adicionados à barra flutuante:** Adicionados os botões de lista com marcadores e lista numerada ao componente `BarraDeFormatacaoInline`, garantindo acesso a 1 clique tanto no topo quanto no menu flutuante contextual.
+
 ## Outras decisões de execução
 
 - Commits pequenos e descritivos, em português, um por unidade de trabalho.

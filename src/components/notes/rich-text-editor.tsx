@@ -98,8 +98,13 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
           }
           return false;
         },
-        click: () => {
+        click: (view) => {
           setMenuOcultoManualmente(false);
+          setTimeout(() => {
+            if (!view.isDestroyed) {
+              view.dispatch(view.state.tr.setMeta("bubbleMenu", "show"));
+            }
+          }, 10);
           return false;
         },
       },
@@ -109,8 +114,13 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
         setMenuOcultoManualmente(false);
       }
     },
-    onFocus: () => {
+    onFocus: ({ editor: editorAtual }) => {
       setMenuOcultoManualmente(false);
+      setTimeout(() => {
+        if (editorAtual && !editorAtual.isDestroyed) {
+          editorAtual.view.dispatch(editorAtual.state.tr.setMeta("bubbleMenu", "show"));
+        }
+      }, 10);
     },
     onUpdate: ({ editor: editorAtual }) => {
       onMudar?.(editorAtual.getJSON());
@@ -139,6 +149,7 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
         <BubbleMenu
           editor={editor}
           updateDelay={0}
+          appendTo={() => document.body}
           shouldShow={({ editor: editorInstancia, view }) => {
             if (!editorInstancia.isEditable) return false;
             if (editorInstancia.isActive("codeMirrorBlock")) return false;
@@ -152,7 +163,7 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
             const tag = (e.target as HTMLElement)?.tagName;
             if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
           }}
-          className="flex min-w-[220px] flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-md"
+          className="z-50 flex min-w-[220px] flex-col gap-1 rounded-xl border border-border bg-surface p-1 shadow-md"
         >
           <SeletorDeBloco editor={editor} />
           <div className="h-px bg-border" aria-hidden="true" />

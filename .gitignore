@@ -43,3 +43,5 @@ next-env.d.ts
 
 # arquivos internos do assistente de codificação (não fazem parte do projeto)
 .claude/scheduled_tasks.lock
+AGENTS.md
+CLAUDE.md

@@ -206,6 +206,14 @@ Segunda leva de refinamentos no editor rico e no cabeçalho:
 - **Eliminação da tremida/instabilidade da janela flutuante (`BubbleMenu`):** Causa raiz: o clique em qualquer botão do menu flutuante disparava o evento padrão de `mousedown`, que retirava o foco do editor e acionava o `blurHandler` do Tiptap (executando `hide()`). Na sequência, a ação do botão chamava `editor.chain().focus()`, restaurando o foco e chamando `show()`. Esse ciclo rápido de ocultar e reexibir causava a "tremida" visível a cada formatação. Corrigido adicionando `onMouseDown={(e) => e.preventDefault()}` no container do `BubbleMenu`, nos botões de formatação (`BotaoFormato`), no seletor de blocos e no botão de cores, preservando o foco contínuo dentro do editor sem qualquer perda de foco. Adicionalmente, `updateDelay={0}` foi configurado no `<BubbleMenu>` para evitar o salto tardio de 250ms após alterações de conteúdo.
 - **Alinhamento da borda e indicador laranja do seletor de tema (`ThemeToggle`):** O container tinha formato de cápsula nas extremidades (`rounded-full`), mas os botões internos usavam `rounded-md` (10px). A incompatibilidade de raios criava cantos retos e uma lacuna externa visivelmente torta/desalinhada no botão ativo. Corrigido padronizando tanto o container quanto os botões para `rounded-full`, tornando o botão laranja um círculo perfeitamente concêntrico com o semicírculo da cápsula externa, com espaçamento idêntico em toda a curvatura.
 
+## Separador estilo Notion (divisor horizontal) e atalhos
+
+Implementação de divisor de conteúdo idêntico ao do Notion no editor de anotações do portal Cerne:
+- **Estilização limpa e discreta (`.tiptap-conteudo hr`):** Linha horizontal de 1px usando `var(--color-border)` do tema, eliminando a borda nativa/chanfrada do navegador, com espaçamento vertical harmonioso (`margin: 1.5rem 0`) e anel de seleção suave quando o bloco é focado (`hr.ProseMirror-selectednode`).
+- **Atalhos ergonômicos e sem conflito com o navegador:** O atalho `Ctrl + -` sozinho é reservado pelo navegador para diminuir o zoom da página. Para evitar essa colisão e manter paridade com o padrão ergonômico de títulos do Cerne, foram disponibilizados `Ctrl+Shift+-` e `Ctrl+Alt+-` (e `Cmd` no macOS), interceptados no ProseMirror via `event.code` (`Minus`, `NumpadSubtract`) e `event.key` (`-`, `_`), suportando teclados US, ABNT2 e teclado numérico.
+- **Inserção via Markdown:** Digitar `---` em uma linha vazia aciona a conversão imediata para separador (regra de input do Tiptap).
+- **Botão na barra de ferramentas:** Ícone `SeparatorHorizontal` da `lucide-react` adicionado ao `EditorToolbar`, com tooltip explicativo (`Separador (Ctrl+Shift+- ou ---)`) e `onMouseDown` com `preventDefault` para preservar a estabilidade de foco.
+
 ## Outras decisões de execução
 
 - Commits pequenos e descritivos, em português, um por unidade de trabalho.

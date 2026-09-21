@@ -366,6 +366,23 @@ body {
   -webkit-box-decoration-break: clone;
 }
 
+/* Separador horizontal (divisor de blocos, estilo Notion).
+ * Linha sutil de 1px usando a cor de borda do tema com margem equilibrada. */
+.tiptap-conteudo hr {
+  border: none;
+  border-top: 1px solid var(--color-border);
+  margin: 1.5rem 0;
+  cursor: pointer;
+  transition: border-color 0.15s ease, outline 0.15s ease;
+}
+
+.tiptap-conteudo hr.ProseMirror-selectednode {
+  border-top-color: var(--color-primary);
+  outline: 2px solid var(--color-primary-soft-bg);
+  outline-offset: 2px;
+  border-radius: 1px;
+}
+
 /* Scrollbar temática (dark/light conforme --color-*), usada nos menus e
  * popovers do Design System (Select, listas longas dentro de um popover)
  * para nunca mostrar a barra de rolagem cinza padrão do sistema operacional. */

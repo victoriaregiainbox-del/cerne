@@ -25,6 +25,7 @@ import {
   Link as LinkIcon,
   Unlink,
   ChevronRight,
+  SeparatorHorizontal,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ import { CodeMirrorBlock } from "@/components/notes/code-block-node";
 import { HighlightColorPicker } from "@/components/notes/highlight-color-picker";
 import { AtalhoUltimaCor } from "@/components/notes/atalho-ultima-cor";
 import { AtalhoDeTitulo } from "@/components/notes/atalho-de-titulo";
+import { AtalhoSeparador } from "@/components/notes/atalho-separador";
 
 export const CONTEUDO_ANOTACAO_VAZIA: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -75,6 +77,7 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
       Underline,
       AtalhoUltimaCor,
       AtalhoDeTitulo,
+      AtalhoSeparador,
     ],
     content: conteudoInicial ?? CONTEUDO_ANOTACAO_VAZIA,
     editable: editavel,
@@ -357,6 +360,13 @@ function EditorToolbar({ editor }: { editor: Editor }) {
         }
       >
         <Code2 className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Separador (Ctrl+Shift+- ou ---)"
+        ativo={editor.isActive("horizontalRule")}
+        aoClicar={() => editor.chain().focus().setHorizontalRule().run()}
+      >
+        <SeparatorHorizontal className="h-4 w-4" />
       </BotaoFormato>
 
       <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />

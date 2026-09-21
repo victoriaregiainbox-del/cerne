@@ -202,7 +202,7 @@ export function HighlightColorPicker({
 
   return (
     <Popover open={aberto} onOpenChange={setAberto}>
-      <Tooltip conteudo="Cor (marca-texto ou fonte)">
+      <Tooltip conteudo="Cor e destaque (Ctrl+Shift+H)">
         <PopoverTrigger asChild>
           <Button
             type="button"

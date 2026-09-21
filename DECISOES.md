@@ -227,8 +227,22 @@ Atendimento à solicitação de usabilidade no editor de anotações:
   - Para conforto de digitação, a tecla `Escape` oculta a barra temporariamente na posição atual; clicar novamente na área de digitação ou selecionar texto restaura a exibição imediatamente.
 - **Botões de lista adicionados à barra flutuante:** Adicionados os botões de lista com marcadores e lista numerada ao componente `BarraDeFormatacaoInline`, garantindo acesso a 1 clique tanto no topo quanto no menu flutuante contextual.
 
+## Paridade total entre barras, tooltips com atalhos e atalhos estilo Notion
+
+Atendimento à solicitação de ter todas as opções da barra fixa no menu flutuante e exibir os respectivos atalhos ao passar o mouse:
+- **Paridade 100% entre a barra fixa e a flutuante:** O componente `BarraDeFormatacaoInline` foi unificado e agora é compartilhado de forma idêntica entre a barra fixa no topo (`EditorToolbar`) e a barra flutuante (`BubbleMenu`). Ambas contêm a coleção completa de ferramentas do editor: Negrito, Itálico, Sublinhado, Tachado, Código inline, Seletor de Cores (fundo e texto), Título 1, Título 2, Título 3, Lista com marcadores, Lista numerada, Citação, Bloco de código CodeMirror, Separador horizontal, Inserir/Remover link e Limpar formatação.
+- **Tooltips informando nome e atalho em todas as funções:** Todos os botões receberam tooltips explicativos contendo o nome da função e a combinação de teclas correspondente (ex.: `Negrito (Ctrl+B)`, `Código inline (Ctrl+E)`, `Tachado (Ctrl+Shift+S)`, `Citação (Ctrl+Shift+4 ou >)`, `Bloco de código (Ctrl+Shift+C ou \`\`\`)`, `Link (Ctrl+K)`, `Limpar formatação (Ctrl+\)` e `Cor e destaque (Ctrl+Shift+H)`). O seletor de blocos no menu flutuante também exibe os atalhos em cada opção do menu (`Parágrafo: Ctrl+Alt+0`, `Título 1: Ctrl+Alt+1`, etc.).
+- **Extensão `AtalhosNotion` (`src/components/notes/atalhos-notion.ts`):** Adiciona suporte completo no ProseMirror para os atalhos inspirados no Notion:
+  - `Ctrl/Cmd + K`: dispara inserção ou remoção de link.
+  - `Ctrl/Cmd + E`: alterna código inline (`toggleCode`).
+  - `Ctrl/Cmd + Shift + S` e `Ctrl/Cmd + Shift + X`: alterna texto tachado (`toggleStrike`).
+  - `Ctrl/Cmd + Shift + 4` ou `9` (e variantes Alt): alterna citação (`toggleBlockquote`).
+  - `Ctrl/Cmd + Shift + C` (ou Alt): insere bloco de código CodeMirror, protegendo estritamente o `Ctrl+C` comum de cópia para nunca ser interceptado.
+  - `Ctrl/Cmd + \`: limpa formatações de marca de texto (`unsetAllMarks`).
+
 ## Outras decisões de execução
 
 - Commits pequenos e descritivos, em português, um por unidade de trabalho.
 - `README.md` e `.env.example` completos, comentados, escritos para quem nunca configurou nada.
 - Nenhum dado fictício ("Lorem ipsum", "Matéria 1") no produto final — todo conteúdo de exemplo/seed é real.
+

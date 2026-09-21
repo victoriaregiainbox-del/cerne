@@ -38,6 +38,7 @@ import { AtalhoUltimaCor } from "@/components/notes/atalho-ultima-cor";
 import { AtalhoDeTitulo } from "@/components/notes/atalho-de-titulo";
 import { AtalhoSeparador } from "@/components/notes/atalho-separador";
 import { AtalhoDeLista } from "@/components/notes/atalho-de-lista";
+import { AtalhosNotion } from "@/components/notes/atalhos-notion";
 
 export const CONTEUDO_ANOTACAO_VAZIA: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -82,6 +83,7 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
       AtalhoDeTitulo,
       AtalhoSeparador,
       AtalhoDeLista,
+      AtalhosNotion.configure({ aoAlternarLink: alternarLink }),
     ],
     content: conteudoInicial ?? CONTEUDO_ANOTACAO_VAZIA,
     editable: editavel,
@@ -177,30 +179,45 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
   );
 }
 
-// Ações inline rápidas — compartilhadas entre a barra fixa no topo (só
-// negrito/itálico/tachado/cor/link) e o menu flutuante sobre uma seleção
-// de texto, que ganha mais opções (sublinhado, código, limpar formatação)
-// pra se parecer com o menu de seleção de texto de editores como o Notion.
+// Ações de formatação — compartilhadas de forma idêntica entre a barra fixa
+// no topo do editor e o menu flutuante (BubbleMenu) exibido ao clicar ou
+// selecionar texto. Todas as opções possuem atalhos de teclado e tooltips claros.
 function BarraDeFormatacaoInline({ editor }: { editor: Editor }) {
   return (
     <>
-      <BotaoFormato rotulo="Negrito" ativo={editor.isActive("bold")} aoClicar={() => editor.chain().focus().toggleBold().run()}>
+      <BotaoFormato
+        rotulo="Negrito (Ctrl+B)"
+        ativo={editor.isActive("bold")}
+        aoClicar={() => editor.chain().focus().toggleBold().run()}
+      >
         <BoldIcon className="h-4 w-4" />
       </BotaoFormato>
-      <BotaoFormato rotulo="Itálico" ativo={editor.isActive("italic")} aoClicar={() => editor.chain().focus().toggleItalic().run()}>
+      <BotaoFormato
+        rotulo="Itálico (Ctrl+I)"
+        ativo={editor.isActive("italic")}
+        aoClicar={() => editor.chain().focus().toggleItalic().run()}
+      >
         <ItalicIcon className="h-4 w-4" />
       </BotaoFormato>
       <BotaoFormato
-        rotulo="Sublinhado"
+        rotulo="Sublinhado (Ctrl+U)"
         ativo={editor.isActive("underline")}
         aoClicar={() => editor.chain().focus().toggleUnderline().run()}
       >
         <UnderlineIcon className="h-4 w-4" />
       </BotaoFormato>
-      <BotaoFormato rotulo="Tachado" ativo={editor.isActive("strike")} aoClicar={() => editor.chain().focus().toggleStrike().run()}>
+      <BotaoFormato
+        rotulo="Tachado (Ctrl+Shift+S)"
+        ativo={editor.isActive("strike")}
+        aoClicar={() => editor.chain().focus().toggleStrike().run()}
+      >
         <Strikethrough className="h-4 w-4" />
       </BotaoFormato>
-      <BotaoFormato rotulo="Código" ativo={editor.isActive("code")} aoClicar={() => editor.chain().focus().toggleCode().run()}>
+      <BotaoFormato
+        rotulo="Código inline (Ctrl+E)"
+        ativo={editor.isActive("code")}
+        aoClicar={() => editor.chain().focus().toggleCode().run()}
+      >
         <CodeIcon className="h-4 w-4" />
       </BotaoFormato>
       <HighlightColorPicker
@@ -210,6 +227,33 @@ function BarraDeFormatacaoInline({ editor }: { editor: Editor }) {
         onEscolherTexto={(hex) => editor.chain().focus().setColor(hex).run()}
         onLimparTudo={() => editor.chain().focus().unsetHighlight().unsetColor().run()}
       />
+
+      <span className="mx-0.5 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+
+      <BotaoFormato
+        rotulo="Título 1 (Ctrl+Alt+1 ou Ctrl+Shift+1)"
+        ativo={editor.isActive("heading", { level: 1 })}
+        aoClicar={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
+      >
+        <Heading1 className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Título 2 (Ctrl+Alt+2 ou Ctrl+Shift+2)"
+        ativo={editor.isActive("heading", { level: 2 })}
+        aoClicar={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
+      >
+        <Heading2 className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Título 3 (Ctrl+Alt+3 ou Ctrl+Shift+3)"
+        ativo={editor.isActive("heading", { level: 3 })}
+        aoClicar={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
+      >
+        <Heading3 className="h-4 w-4" />
+      </BotaoFormato>
+
+      <span className="mx-0.5 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+
       <BotaoFormato
         rotulo="Lista com marcadores (Ctrl+Shift+8 ou 5)"
         ativo={editor.isActive("bulletList")}
@@ -225,14 +269,44 @@ function BarraDeFormatacaoInline({ editor }: { editor: Editor }) {
         <ListOrdered className="h-4 w-4" />
       </BotaoFormato>
       <BotaoFormato
-        rotulo={editor.isActive("link") ? "Remover link" : "Inserir link"}
+        rotulo="Citação (Ctrl+Shift+4 ou >)"
+        ativo={editor.isActive("blockquote")}
+        aoClicar={() => editor.chain().focus().toggleBlockquote().run()}
+      >
+        <Quote className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Bloco de código (Ctrl+Shift+C ou ```)"
+        ativo={editor.isActive("codeMirrorBlock")}
+        aoClicar={() =>
+          editor
+            .chain()
+            .focus()
+            .insertContent({ type: "codeMirrorBlock", attrs: { code: "", language: "javascript" } })
+            .run()
+        }
+      >
+        <Code2 className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Separador (Ctrl+Shift+- ou ---)"
+        ativo={editor.isActive("horizontalRule")}
+        aoClicar={() => editor.chain().focus().setHorizontalRule().run()}
+      >
+        <SeparatorHorizontal className="h-4 w-4" />
+      </BotaoFormato>
+
+      <span className="mx-0.5 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
+
+      <BotaoFormato
+        rotulo={editor.isActive("link") ? "Remover link (Ctrl+K)" : "Inserir link (Ctrl+K)"}
         ativo={editor.isActive("link")}
         aoClicar={() => alternarLink(editor)}
       >
         {editor.isActive("link") ? <Unlink className="h-4 w-4" /> : <LinkIcon className="h-4 w-4" />}
       </BotaoFormato>
       <BotaoFormato
-        rotulo="Limpar formatação"
+        rotulo="Limpar formatação (Ctrl+\)"
         aoClicar={() => editor.chain().focus().unsetAllMarks().run()}
       >
         <RemoveFormatting className="h-4 w-4" />
@@ -242,11 +316,15 @@ function BarraDeFormatacaoInline({ editor }: { editor: Editor }) {
 }
 
 const NIVEIS_DE_TITULO = [1, 2, 3] as const;
-const OPCOES_DE_BLOCO: { nivel: (typeof NIVEIS_DE_TITULO)[number] | null; rotulo: string }[] = [
-  { nivel: null, rotulo: "Parágrafo" },
-  { nivel: 1, rotulo: "Título 1" },
-  { nivel: 2, rotulo: "Título 2" },
-  { nivel: 3, rotulo: "Título 3" },
+const OPCOES_DE_BLOCO: {
+  nivel: (typeof NIVEIS_DE_TITULO)[number] | null;
+  rotulo: string;
+  atalho: string;
+}[] = [
+  { nivel: null, rotulo: "Parágrafo", atalho: "Ctrl+Alt+0" },
+  { nivel: 1, rotulo: "Título 1", atalho: "Ctrl+Alt+1" },
+  { nivel: 2, rotulo: "Título 2", atalho: "Ctrl+Alt+2" },
+  { nivel: 3, rotulo: "Título 3", atalho: "Ctrl+Alt+3" },
 ];
 
 // Indicador/seletor do tipo do bloco atual no topo do menu flutuante (ex.:
@@ -265,17 +343,19 @@ function SeletorDeBloco({ editor }: { editor: Editor }) {
 
   return (
     <Popover open={aberto} onOpenChange={setAberto}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          onMouseDown={(e) => e.preventDefault()}
-          className="flex items-center justify-between gap-1 rounded-md px-2 py-1.5 text-left text-sm font-medium text-fg hover:bg-bg-subtle"
-        >
-          {rotuloAtual}
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-36 p-1">
+      <Tooltip conteudo="Tipo do bloco (Ctrl+Alt+0/1/2/3)">
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            className="flex items-center justify-between gap-1 rounded-md px-2 py-1.5 text-left text-sm font-medium text-fg hover:bg-bg-subtle"
+          >
+            {rotuloAtual}
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
+          </button>
+        </PopoverTrigger>
+      </Tooltip>
+      <PopoverContent align="start" className="w-52 p-1">
         {OPCOES_DE_BLOCO.map((opcao) => (
           <button
             key={opcao.rotulo}
@@ -283,11 +363,12 @@ function SeletorDeBloco({ editor }: { editor: Editor }) {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => aplicar(opcao.nivel)}
             className={cn(
-              "block w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-bg-subtle",
+              "flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm hover:bg-bg-subtle",
               opcao.nivel === nivelAtual ? "font-medium text-primary" : "text-fg"
             )}
           >
-            {opcao.rotulo}
+            <span>{opcao.rotulo}</span>
+            <span className="text-xs text-fg-subtle">{opcao.atalho}</span>
           </button>
         ))}
       </PopoverContent>
@@ -295,7 +376,7 @@ function SeletorDeBloco({ editor }: { editor: Editor }) {
   );
 }
 
-function alternarLink(editor: Editor) {
+export function alternarLink(editor: Editor) {
   if (editor.isActive("link")) {
     editor.chain().focus().unsetLink().run();
     return;
@@ -337,107 +418,7 @@ function BotaoFormato({
 function EditorToolbar({ editor }: { editor: Editor }) {
   return (
     <div className="flex flex-wrap items-center gap-1 border-b border-border bg-bg-subtle p-1.5">
-      <BotaoFormato rotulo="Negrito" ativo={editor.isActive("bold")} aoClicar={() => editor.chain().focus().toggleBold().run()}>
-        <BoldIcon className="h-4 w-4" />
-      </BotaoFormato>
-      <BotaoFormato rotulo="Itálico" ativo={editor.isActive("italic")} aoClicar={() => editor.chain().focus().toggleItalic().run()}>
-        <ItalicIcon className="h-4 w-4" />
-      </BotaoFormato>
-      <BotaoFormato
-        rotulo="Sublinhado"
-        ativo={editor.isActive("underline")}
-        aoClicar={() => editor.chain().focus().toggleUnderline().run()}
-      >
-        <UnderlineIcon className="h-4 w-4" />
-      </BotaoFormato>
-      <BotaoFormato rotulo="Tachado" ativo={editor.isActive("strike")} aoClicar={() => editor.chain().focus().toggleStrike().run()}>
-        <Strikethrough className="h-4 w-4" />
-      </BotaoFormato>
-      <HighlightColorPicker
-        corFundoAtual={(editor.getAttributes("highlight").color as string | undefined) ?? null}
-        corTextoAtual={(editor.getAttributes("textStyle").color as string | undefined) ?? null}
-        onEscolherFundo={(rgba) => editor.chain().focus().setHighlight({ color: rgba }).run()}
-        onEscolherTexto={(hex) => editor.chain().focus().setColor(hex).run()}
-        onLimparTudo={() => editor.chain().focus().unsetHighlight().unsetColor().run()}
-      />
-
-      <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
-
-      <BotaoFormato
-        rotulo="Título 1"
-        ativo={editor.isActive("heading", { level: 1 })}
-        aoClicar={() => editor.chain().focus().toggleHeading({ level: 1 }).run()}
-      >
-        <Heading1 className="h-4 w-4" />
-      </BotaoFormato>
-      <BotaoFormato
-        rotulo="Título 2"
-        ativo={editor.isActive("heading", { level: 2 })}
-        aoClicar={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}
-      >
-        <Heading2 className="h-4 w-4" />
-      </BotaoFormato>
-      <BotaoFormato
-        rotulo="Título 3"
-        ativo={editor.isActive("heading", { level: 3 })}
-        aoClicar={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-      >
-        <Heading3 className="h-4 w-4" />
-      </BotaoFormato>
-
-      <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
-
-      <BotaoFormato
-        rotulo="Lista com marcadores (Ctrl+Shift+8 ou 5)"
-        ativo={editor.isActive("bulletList")}
-        aoClicar={() => editor.chain().focus().toggleBulletList().run()}
-      >
-        <List className="h-4 w-4" />
-      </BotaoFormato>
-      <BotaoFormato
-        rotulo="Lista numerada (Ctrl+Shift+7 ou 6)"
-        ativo={editor.isActive("orderedList")}
-        aoClicar={() => editor.chain().focus().toggleOrderedList().run()}
-      >
-        <ListOrdered className="h-4 w-4" />
-      </BotaoFormato>
-      <BotaoFormato
-        rotulo="Citação"
-        ativo={editor.isActive("blockquote")}
-        aoClicar={() => editor.chain().focus().toggleBlockquote().run()}
-      >
-        <Quote className="h-4 w-4" />
-      </BotaoFormato>
-      <BotaoFormato
-        rotulo="Inserir bloco de código"
-        ativo={editor.isActive("codeMirrorBlock")}
-        aoClicar={() =>
-          editor
-            .chain()
-            .focus()
-            .insertContent({ type: "codeMirrorBlock", attrs: { code: "", language: "javascript" } })
-            .run()
-        }
-      >
-        <Code2 className="h-4 w-4" />
-      </BotaoFormato>
-      <BotaoFormato
-        rotulo="Separador (Ctrl+Shift+- ou ---)"
-        ativo={editor.isActive("horizontalRule")}
-        aoClicar={() => editor.chain().focus().setHorizontalRule().run()}
-      >
-        <SeparatorHorizontal className="h-4 w-4" />
-      </BotaoFormato>
-
-      <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden="true" />
-
-      <BotaoFormato
-        rotulo={editor.isActive("link") ? "Remover link" : "Inserir link"}
-        ativo={editor.isActive("link")}
-        aoClicar={() => alternarLink(editor)}
-      >
-        {editor.isActive("link") ? <Unlink className="h-4 w-4" /> : <LinkIcon className="h-4 w-4" />}
-      </BotaoFormato>
+      <BarraDeFormatacaoInline editor={editor} />
     </div>
   );
 }

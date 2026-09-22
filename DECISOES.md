@@ -255,11 +255,28 @@ Recurso completo de tradução para quem estuda inglês no portal, pedido para f
 - **Preferência liga/desliga** (`hoverTranslationEnabled` em `User`, card em Configurações): armazenamento duplo local+conta igual ao `ThemeProvider` (`PreferenciaTraducaoProvider`), mas sem a lógica anti-flash do tema (não há renderização inicial dependente disso). Desligar só afeta o sublinhado/balão automático — a tradução por seleção de texto continua ativa (é uma ação deliberada, não passiva).
 - **Pronúncia via Web Speech API** do navegador (`window.speechSynthesis`, voz `en-US`) — sem custo, sem chave, funciona offline depois de carregada a voz do sistema.
 
+## Causa real dos 5 deploys que falharam (e correção do "prisma generate" ausente)
+
+**Importante — isto corrige um diagnóstico errado que ficou registrado (e agido) por várias tentativas antes de achar a causa real.** Os 2 primeiros builds falhos realmente mostravam timeout de "advisory lock" do Prisma (`P1002`) ao rodar `prisma migrate deploy` contra o Neon — isso levou à decisão de migrar de hospedagem (seção abaixo). Só que os 3 builds seguintes (já apontando para o Supabase, já com `directUrl` configurada) **continuaram falhando com o mesmo `errorCode: "missing_export"` genérico da Vercel**, e a API de logs de build da Vercel devolvia 403 para este token de integração (só listagem de deployments/variáveis de ambiente funcionava, não o texto do log) — o que impedia enxergar o erro de verdade. A usuária copiou o log manualmente do painel da Vercel, e o erro real era outro, completamente sem relação com Neon/Supabase:
+
+```
+error TS2305: Module '"@prisma/client"' has no exported member 'VocabularyEntry'.
+error TS2339: Property 'translationCache' does not exist on type 'PrismaClient<...>'.
+```
+
+**Causa raiz:** o `package.json` deste projeto nunca teve um passo explícito de `prisma generate` no script de build — dependia do hook automático `postinstall` do pacote `@prisma/client` disparar durante o `npm install`. A Vercel, porém, **restaura o `node_modules` em cache de um deploy anterior** quando o `package-lock.json` não muda (este commit só mudou `schema.prisma`, nenhuma dependência do npm) — nesse caminho o `npm install` conclui em segundos ("up to date") sem instalar nada de novo, e os hooks de instalação (incluindo o `postinstall` que gera o cliente Prisma) simplesmente não rodam. Resultado: o cliente Prisma gerado ficava **desatualizado** (da versão do schema anterior à feature de tradução), mesmo com o banco de dados já com as tabelas certas — por isso `prisma migrate deploy` sempre reportava corretamente "No pending migrations to apply" (o banco estava certo!) e só o `next build` (checagem de tipos TypeScript contra o cliente desatualizado) falhava.
+
+Isso nunca apareceu localmente porque, nesta sessão, sempre que o `schema.prisma` mudava eu já rodava `npx prisma migrate dev` manualmente antes (o que já regenera o cliente como efeito colateral) — mascarando completamente o problema em ambiente local.
+
+**Correção:** `package.json` → `"build": "prisma generate && prisma migrate deploy && next build"`, tornando a geração do cliente explícita e independente de qualquer cache de `node_modules`. Prática recomendada pela própria documentação da Prisma para deploys na Vercel, e o motivo pelo qual times que usam Prisma+Vercel adotam esse padrão desde o início — este projeto não tinha, porque nenhuma mudança de schema anterior havia coincidido com um build de cache restaurado.
+
+A migração de hospedagem para o Supabase (abaixo) **não foi a causa da correção final**, mas também não foi em vão: a separação `DATABASE_URL`/`DIRECT_URL` que ela trouxe continua sendo a prática correta recomendada pela Prisma para evitar timeout de advisory lock em qualquer pooler (Neon ou Supabase), e already estava configurada corretamente quando o erro real foi descoberto.
+
 ## Migração do banco de dados: Neon → Supabase
 
-O deploy do commit do recurso de tradução falhou 3 vezes seguidas na Vercel, sempre no mesmo ponto (`prisma migrate deploy`, erro de timeout ao adquirir o "advisory lock" da migração — `P1002`/`missing_export`). Diagnóstico: `next build` sozinho compilava 100% limpo localmente; só a etapa de migração falhava, e o projeto usava a mesma conexão "agrupada" (pooler) do Neon tanto para a aplicação quanto para migrações — a Prisma recomenda explicitamente uma conexão separada, sem pooler, só para migrações (`directUrl`), justamente porque pooler em modo transação não segura bem locks de sessão como o "advisory lock" do Prisma Migrate.
+Os 2 primeiros deploys do recurso de tradução falharam na Vercel com timeout de "advisory lock" do Prisma Migrate (`P1002`) ao rodar `prisma migrate deploy` contra o Neon — a conexão usada para migrações era a mesma "agrupada" (pooler) usada pela aplicação, e a Prisma recomenda explicitamente uma conexão separada, sem pooler, só para migrações (`directUrl`), porque pooler em modo transação não segura bem locks de sessão. (Depois se descobriu que essa não era a causa dos deploys seguintes — ver seção acima — mas era, de fato, uma configuração real a corrigir.)
 
-Diante da falha repetida, a pessoa optou por migrar de hospedagem (Neon → Supabase) em vez de só corrigir a URL de conexão do Neon. Execução:
+Diante da falha repetida — e antes de se saber que a causa final era outra — a pessoa optou por migrar de hospedagem (Neon → Supabase) em vez de só corrigir a URL de conexão do Neon. Execução:
 
 - **Projeto Supabase criado via MCP** (`cerne`, região `sa-east-1`, plano gratuito) — organização já existente na conta (`victoriaregia.inbox@gmail.com's Org`).
 - **Schema aplicado por migração real**, não por `db push`: as 7 pastas de `prisma/migrations/` foram aplicadas uma a uma via `apply_migration` (SQL puro), preservando o histórico de migrações como registro do projeto. Como isso não passa pelo Prisma CLI, o banco novo não tinha a tabela `_prisma_migrations` populada — resolvido com `npx prisma migrate resolve --applied <nome>` para cada uma (baseline), processo documentado pelo próprio guia oficial do Supabase para "Populated Projects".

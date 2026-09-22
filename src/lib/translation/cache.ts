@@ -46,7 +46,7 @@ export async function salvarTraducaoPalavraNoCache(
       sourceLang: idiomaOrigem,
       targetLang: idiomaDestino,
       kind: "palavra",
-      provider: "claude",
+      provider: "openai",
       result: resultado as unknown as Prisma.InputJsonValue,
     },
     update: { result: resultado as unknown as Prisma.InputJsonValue },

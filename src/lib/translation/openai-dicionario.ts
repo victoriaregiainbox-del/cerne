@@ -1,15 +1,12 @@
-import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 
-import { obterClienteAnthropic } from "@/lib/ai/anthropic-client";
+import { obterClienteOpenAI } from "@/lib/ai/openai-client";
 import type { Idioma, ResultadoTraducaoPalavra } from "@/lib/translation/types";
 
-// Modelo mais rápido/barato: entrada e saída curtas, tarefa fechada (um
-// esquema fixo de JSON) — não precisa do raciocínio do modelo padrão usado
-// para gerar currículos.
-const MODELO_DICIONARIO = "claude-haiku-4-5-20251001";
-
-const NOME_DA_FERRAMENTA = "registrar_traducao_palavra";
+// Modelo mais rápido/barato da OpenAI: entrada e saída curtas, tarefa
+// fechada (um esquema fixo de JSON) — não precisa do modelo maior usado
+// pelo assistente de estudos.
+const MODELO_DICIONARIO = "gpt-4o-mini";
 
 const resultadoSchema = z.object({
   traducaoPrincipal: z.string().min(1).max(120),
@@ -22,6 +19,7 @@ const resultadoSchema = z.object({
 function paraJsonSchema(schema: z.ZodType): Record<string, unknown> {
   const jsonSchema = z.toJSONSchema(schema, { target: "draft-7" }) as Record<string, unknown>;
   delete jsonSchema.$schema;
+  jsonSchema.additionalProperties = false;
   return jsonSchema;
 }
 
@@ -30,20 +28,22 @@ const NOMES_IDIOMA: Record<Idioma, string> = { en: "inglês", pt: "português do
 // Tradução "estilo dicionário" de uma palavra ou expressão curta: além da
 // tradução, devolve classe gramatical, até 3 alternativas e um exemplo de
 // uso — dado que um tradutor puro (DeepL/Google) não retorna.
-export async function traduzirPalavraComClaude(
+export async function traduzirPalavraComOpenAI(
   texto: string,
   idiomaOrigem: Idioma,
   idiomaDestino: Idioma
 ): Promise<ResultadoTraducaoPalavra> {
-  const cliente = obterClienteAnthropic();
+  const cliente = obterClienteOpenAI();
 
-  const resposta = await cliente.messages.create({
+  const resposta = await cliente.chat.completions.create({
     model: MODELO_DICIONARIO,
-    max_tokens: 500,
-    system:
-      "Você é um dicionário bilíngue inglês↔português do Brasil, usado num portal de estudos. " +
-      "Responda sempre só com a ferramenta pedida, com dados curtos e diretos.",
     messages: [
+      {
+        role: "system",
+        content:
+          "Você é um dicionário bilíngue inglês↔português do Brasil, usado num portal de estudos. " +
+          "Responda sempre só com o JSON pedido, com dados curtos e diretos.",
+      },
       {
         role: "user",
         content:
@@ -54,18 +54,18 @@ export async function traduzirPalavraComClaude(
           `e o idioma que você detectou de fato no texto de entrada ("en" ou "pt") — se o texto já estiver no idioma de destino, detecte isso e traduza mesmo assim para o idioma pedido.`,
       },
     ],
-    tools: [
-      {
-        name: NOME_DA_FERRAMENTA,
-        description: "Recebe a tradução estruturada de uma palavra ou expressão curta.",
-        input_schema: paraJsonSchema(resultadoSchema) as Anthropic.Tool["input_schema"],
+    response_format: {
+      type: "json_schema",
+      json_schema: {
+        name: "traducao_palavra",
+        strict: true,
+        schema: paraJsonSchema(resultadoSchema),
       },
-    ],
-    tool_choice: { type: "tool", name: NOME_DA_FERRAMENTA },
+    },
   });
 
-  const bloco = resposta.content.find((item): item is Anthropic.ToolUseBlock => item.type === "tool_use");
-  if (!bloco) throw new Error("A IA não retornou uma tradução estruturada.");
+  const conteudo = resposta.choices[0]?.message?.content;
+  if (!conteudo) throw new Error("A IA não retornou uma tradução estruturada.");
 
-  return resultadoSchema.parse(bloco.input);
+  return resultadoSchema.parse(JSON.parse(conteudo));
 }

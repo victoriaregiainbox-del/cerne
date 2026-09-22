@@ -161,9 +161,9 @@ trechos selecionados e o tradutor embutido) usa dois serviços diferentes,
 cada um no que faz melhor:
 
 - **Palavra isolada** (o balão com tradução, classe gramatical e
-  alternativas): usa a mesma `ANTHROPIC_API_KEY` que você já configurou para
-  gerar trilhas — se ela já estiver no seu `.env`, não precisa fazer nada
-  para essa parte.
+  alternativas): usa a mesma `OPENAI_API_KEY` que você já configurou para o
+  assistente de estudos — se ela já estiver no seu `.env`, não precisa fazer
+  nada para essa parte.
 - **Frase ou parágrafo selecionado**: usa a Google Cloud Translation, que
   precisa de uma chave própria. Passo a passo:
 
@@ -184,7 +184,7 @@ cada um no que faz melhor:
 8. Pare o servidor (Ctrl+C) e rode `npm run dev` de novo.
 
 Sem a `GOOGLE_TRANSLATE_API_KEY` configurada, o balão de palavra isolada nas
-anotações continua funcionando normalmente (só depende da Anthropic); apenas
+anotações continua funcionando normalmente (só depende da OpenAI); apenas
 a tradução de frases/parágrafos selecionados mostra uma mensagem de erro
 amigável até a chave ser configurada.
 

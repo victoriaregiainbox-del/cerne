@@ -4,13 +4,13 @@ import {
   obterTraducaoTextoDoCache,
   salvarTraducaoTextoNoCache,
 } from "@/lib/translation/cache";
-import { traduzirPalavraComClaude } from "@/lib/translation/claude-dicionario";
+import { traduzirPalavraComOpenAI } from "@/lib/translation/openai-dicionario";
 import { traduzirTextoComGoogle } from "@/lib/translation/google-translate";
 import type { Idioma, ResultadoTraducaoPalavra, ResultadoTraducaoTexto } from "@/lib/translation/types";
 
-// Palavra/expressão curta: usa Claude, que devolve classe gramatical e
-// alternativas (é o único dos provedores avaliados que faz isso num
-// formato controlado — ver DECISOES.md).
+// Palavra/expressão curta: usa a OpenAI (mesma API já usada pelo assistente
+// de estudos), que devolve classe gramatical e alternativas num formato
+// controlado — o que um tradutor puro (DeepL/Google) não retorna.
 export async function obterTraducaoPalavra(
   texto: string,
   idiomaOrigem: Idioma,
@@ -19,7 +19,7 @@ export async function obterTraducaoPalavra(
   const doCache = await obterTraducaoPalavraDoCache(texto, idiomaOrigem, idiomaDestino);
   if (doCache) return doCache;
 
-  const resultado = await traduzirPalavraComClaude(texto, idiomaOrigem, idiomaDestino);
+  const resultado = await traduzirPalavraComOpenAI(texto, idiomaOrigem, idiomaDestino);
   await salvarTraducaoPalavraNoCache(texto, idiomaOrigem, idiomaDestino, resultado);
   return resultado;
 }

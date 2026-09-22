@@ -8,7 +8,7 @@ import { Languages } from "lucide-react";
 import { BalaoTraducao } from "@/components/translation/balao-traducao";
 import { salvarPalavraVocabularioAction } from "@/lib/vocabulary/actions";
 import { buscarTraducaoPalavra, buscarTraducaoTexto, falarEmIngles } from "@/lib/translation/client";
-import { prepararDeteccaoDeIdioma, trechoParecerIngles } from "@/lib/translation/deteccao-idioma";
+import { prepararDeteccaoDeIdioma, detectarIdiomaDoTrecho } from "@/lib/translation/deteccao-idioma";
 import { calcularPosicaoFlutuante } from "@/lib/translation/posicionamento";
 import type { Idioma, ResultadoTraducaoPalavra, ResultadoTraducaoTexto } from "@/lib/translation/types";
 
@@ -20,6 +20,7 @@ type EstadoBalao =
   | {
       tipo: "palavra";
       textoOriginal: string;
+      idiomaOrigem: Idioma;
       elementoOrigem: HTMLElement | null;
       rect: DOMRect;
       carregando: boolean;
@@ -31,6 +32,7 @@ type EstadoBalao =
   | {
       tipo: "texto";
       textoOriginal: string;
+      idiomaOrigem: Idioma;
       elementoOrigem: HTMLElement | null;
       rect: DOMRect;
       carregando: boolean;
@@ -55,7 +57,9 @@ function dentroDoEditorDeNotas(elemento: Element | null): boolean {
 export function TraducaoGlobalProvider() {
   const { status } = useSession();
   const [balao, setBalao] = useState<EstadoBalao | null>(null);
-  const [pilulaSelecao, setPilulaSelecao] = useState<{ rect: DOMRect; texto: string } | null>(null);
+  const [pilulaSelecao, setPilulaSelecao] = useState<{ rect: DOMRect; texto: string; idioma: Idioma } | null>(
+    null
+  );
 
   const timeoutAberturaRef = useRef<number | null>(null);
   const timeoutFechamentoRef = useRef<number | null>(null);
@@ -104,6 +108,7 @@ export function TraducaoGlobalProvider() {
     setBalao({
       tipo: "palavra",
       textoOriginal: texto,
+      idiomaOrigem,
       elementoOrigem: elemento,
       rect,
       carregando: true,
@@ -132,46 +137,56 @@ export function TraducaoGlobalProvider() {
       });
   }, [cancelarFechamento]);
 
-  const abrirBalaoTexto = useCallback((texto: string, rect: DOMRect) => {
+  const abrirBalaoTexto = useCallback((texto: string, rect: DOMRect, idiomaConhecido?: Idioma) => {
     cancelarFechamento();
     abortRef.current?.abort();
     const controlador = new AbortController();
     abortRef.current = controlador;
 
-    setBalao({
-      tipo: "texto",
-      textoOriginal: texto,
-      elementoOrigem: null,
-      rect,
-      carregando: true,
-      erro: null,
-      resultado: null,
-    });
     setPilulaSelecao(null);
 
-    const chamada = texto.trim().includes(" ")
-      ? buscarTraducaoTexto(texto, "en", "pt", controlador.signal)
-      : buscarTraducaoPalavra(texto, "en", "pt", controlador.signal).then(
-          (r): ResultadoTraducaoTexto => ({ traducao: r.traducaoPrincipal, idiomaDetectado: r.idiomaDetectado })
-        );
+    const preparar = idiomaConhecido ? Promise.resolve(idiomaConhecido) : detectarIdiomaDoTrecho(texto);
 
-    chamada
-      .then((resultado) => {
-        if (controlador.signal.aborted) return;
-        setBalao((atual) =>
-          atual && atual.tipo === "texto" && atual.textoOriginal === texto
-            ? { ...atual, carregando: false, resultado }
-            : atual
-        );
-      })
-      .catch((erro: Error) => {
-        if (controlador.signal.aborted) return;
-        setBalao((atual) =>
-          atual && atual.tipo === "texto" && atual.textoOriginal === texto
-            ? { ...atual, carregando: false, erro: erro.message }
-            : atual
-        );
+    preparar.then((idiomaDetectado) => {
+      if (controlador.signal.aborted) return;
+      const idiomaOrigem: Idioma = idiomaDetectado ?? "en";
+      const idiomaDestino: Idioma = idiomaOrigem === "en" ? "pt" : "en";
+
+      setBalao({
+        tipo: "texto",
+        textoOriginal: texto,
+        idiomaOrigem,
+        elementoOrigem: null,
+        rect,
+        carregando: true,
+        erro: null,
+        resultado: null,
       });
+
+      const chamada = texto.trim().includes(" ")
+        ? buscarTraducaoTexto(texto, idiomaOrigem, idiomaDestino, controlador.signal)
+        : buscarTraducaoPalavra(texto, idiomaOrigem, idiomaDestino, controlador.signal).then(
+            (r): ResultadoTraducaoTexto => ({ traducao: r.traducaoPrincipal, idiomaDetectado: r.idiomaDetectado })
+          );
+
+      chamada
+        .then((resultado) => {
+          if (controlador.signal.aborted) return;
+          setBalao((atual) =>
+            atual && atual.tipo === "texto" && atual.textoOriginal === texto
+              ? { ...atual, carregando: false, resultado }
+              : atual
+          );
+        })
+        .catch((erro: Error) => {
+          if (controlador.signal.aborted) return;
+          setBalao((atual) =>
+            atual && atual.tipo === "texto" && atual.textoOriginal === texto
+              ? { ...atual, carregando: false, erro: erro.message }
+              : atual
+          );
+        });
+    });
   }, [cancelarFechamento]);
 
   // Delegação de eventos para palavras traduzíveis (hover com atraso, toque
@@ -257,15 +272,15 @@ export function TraducaoGlobalProvider() {
         setPilulaSelecao(null);
         return;
       }
-      trechoParecerIngles(texto).then((pareceIngles) => {
-        if (!pareceIngles) {
+      detectarIdiomaDoTrecho(texto).then((idioma) => {
+        if (!idioma) {
           setPilulaSelecao(null);
           return;
         }
         const selecaoAtual = window.getSelection();
         if (selecaoAtual?.toString().trim() !== texto) return;
         const rect = selecaoAtual.getRangeAt(0).getBoundingClientRect();
-        setPilulaSelecao({ rect, texto });
+        setPilulaSelecao({ rect, texto, idioma });
       });
     }
 
@@ -278,6 +293,8 @@ export function TraducaoGlobalProvider() {
   // a este provedor por estar em outro ponto da árvore de componentes.
   useEffect(() => {
     if (status !== "authenticated") return;
+    // Sem idioma pré-detectado: o menu flutuante do editor não sabe o idioma
+    // do trecho selecionado, então abrirBalaoTexto detecta sozinho.
     function aoPedirTraducaoDeSelecao(evento: Event) {
       const detalhe = (evento as CustomEvent<{ texto: string; rect: DOMRect }>).detail;
       if (detalhe?.texto) abrirBalaoTexto(detalhe.texto, detalhe.rect);
@@ -288,18 +305,30 @@ export function TraducaoGlobalProvider() {
 
   if (status !== "authenticated") return null;
 
+  // A pronúncia é sempre do lado em inglês, não importa a direção da
+  // tradução — é o que faz sentido praticar, seja a palavra original (já em
+  // inglês) ou a tradução que acabou de aparecer (de um trecho em português).
   function aoPronunciar() {
     if (!balao) return;
-    falarEmIngles(balao.textoOriginal);
+    if (balao.idiomaOrigem === "en") {
+      falarEmIngles(balao.textoOriginal);
+      return;
+    }
+    if (!balao.resultado) return;
+    const textoEmIngles = balao.tipo === "palavra" ? balao.resultado.traducaoPrincipal : balao.resultado.traducao;
+    falarEmIngles(textoEmIngles);
   }
 
   async function aoSalvarPalavra() {
     if (!balao || balao.tipo !== "palavra" || !balao.resultado) return;
     setBalao((atual) => (atual && atual.tipo === "palavra" ? { ...atual, salvo: true } : atual));
+    // "Meu vocabulário" é sempre palavra em inglês + tradução em português,
+    // não importa de qual lado a pessoa passou o mouse.
+    const emIngles = balao.idiomaOrigem === "en";
     try {
       await salvarPalavraVocabularioAction({
-        word: balao.textoOriginal,
-        translation: balao.resultado.traducaoPrincipal,
+        word: emIngles ? balao.textoOriginal : balao.resultado.traducaoPrincipal,
+        translation: emIngles ? balao.resultado.traducaoPrincipal : balao.textoOriginal,
         sentence: balao.frase || undefined,
       });
     } catch {
@@ -358,7 +387,7 @@ export function TraducaoGlobalProvider() {
         style={{ top, left }}
         className="fixed z-[70] flex items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-medium text-fg shadow-lg hover:bg-bg-subtle"
         onMouseDown={(evento) => evento.preventDefault()}
-        onClick={() => abrirBalaoTexto(pilulaSelecao.texto, pilulaSelecao.rect)}
+        onClick={() => abrirBalaoTexto(pilulaSelecao.texto, pilulaSelecao.rect, pilulaSelecao.idioma)}
       >
         <Languages className="h-3.5 w-3.5 text-primary" /> Traduzir
       </button>

@@ -4,7 +4,7 @@ import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import type { Node as NoProseMirror } from "@tiptap/pm/model";
 
 import {
-  ehPalavraProvavelmenteInglesSync,
+  identificarIdiomaDaPalavraSync,
   prepararDeteccaoDeIdioma,
   aoFicarPronto,
 } from "@/lib/translation/deteccao-idioma";
@@ -25,7 +25,8 @@ function construirDecoracoes(doc: NoProseMirror, editavel: boolean): DecorationS
     let correspondencia: RegExpExecArray | null;
     while ((correspondencia = REGEX_PALAVRA.exec(node.text))) {
       const palavra = correspondencia[0];
-      if (palavra.length < 2 || !ehPalavraProvavelmenteInglesSync(palavra)) continue;
+      const idioma = identificarIdiomaDaPalavraSync(palavra);
+      if (!idioma) continue;
 
       const from = pos + correspondencia.index;
       const to = from + palavra.length;
@@ -33,7 +34,7 @@ function construirDecoracoes(doc: NoProseMirror, editavel: boolean): DecorationS
         Decoration.inline(from, to, {
           class: "cerne-palavra-traduzivel",
           "data-cerne-traduzir": palavra,
-          "data-cerne-origem": "en",
+          "data-cerne-origem": idioma,
           ...(editavel ? {} : { tabindex: "0", role: "button" }),
         })
       );

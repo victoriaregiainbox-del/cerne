@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import {
   deteccaoEstaPronta,
-  ehPalavraProvavelmenteInglesSync,
+  identificarIdiomaDaPalavraSync,
   aoFicarPronto,
   prepararDeteccaoDeIdioma,
 } from "@/lib/translation/deteccao-idioma";
@@ -31,20 +31,19 @@ export function TextoComTraducao({ texto, className }: { texto: string; classNam
     <span className={className}>
       {partes.map((parte, indice) => {
         if (!parte) return null;
-        const ehTraduzivel =
-          pronto &&
-          REGEX_PALAVRA_INTEIRA.test(parte) &&
-          parte.length >= 2 &&
-          ehPalavraProvavelmenteInglesSync(parte);
+        const idioma =
+          pronto && REGEX_PALAVRA_INTEIRA.test(parte) && parte.length >= 2
+            ? identificarIdiomaDaPalavraSync(parte)
+            : null;
 
-        if (!ehTraduzivel) return <span key={indice}>{parte}</span>;
+        if (!idioma) return <span key={indice}>{parte}</span>;
 
         return (
           <span
             key={indice}
             className="cerne-palavra-traduzivel"
             data-cerne-traduzir={parte}
-            data-cerne-origem="en"
+            data-cerne-origem={idioma}
             tabIndex={0}
             role="button"
           >

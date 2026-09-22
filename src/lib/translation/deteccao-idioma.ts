@@ -1,27 +1,35 @@
-// Detecção "boa o suficiente" de palavras em inglês, sem chamar nenhuma API:
-// compara contra duas listas de frequência (10 mil palavras mais comuns em
-// cada idioma — fonte: pacote "most-common-words-by-language", MIT). Uma
-// palavra só é marcada como traduzível se aparecer na lista de inglês E não
-// aparecer na lista de português — isso evita marcar palavras que existem
-// nos dois idiomas (ex.: "total", "hotel"). O preço é não pegar palavras em
-// inglês fora do top 10 mil (termos técnicos raros, por exemplo); isso é
-// aceitável aqui porque a tradução por seleção de texto (que não depende
-// dessa lista) continua funcionando em qualquer palavra, em qualquer lugar
-// do portal.
+import type { Idioma } from "@/lib/translation/types";
 
-// As duas listas de frequência têm uma falha de origem: várias palavras
-// funcionais em inglês (artigos, pronomes, preposições, verbos auxiliares —
-// "is", "the", "and", "are", "that"...) aparecem também na lista de
-// português por contaminação do corpus (não por serem palavras portuguesas
-// de verdade). Como a regra geral é "só marca se NÃO estiver na lista de
-// português", essas palavras curtíssimas e comuníssimas ficavam sem
-// sublinhado — exatamente o oposto do esperado, já que são as primeiras que
-// aparecem em qualquer frase em inglês. Corrigido com uma lista de exceção:
-// palavras funcionais do inglês confirmadas (por posição no ranking) como
-// sem uso real equivalente em português ficam sempre marcadas como inglês,
-// não importa o que a lista de português diga. Palavras que também são
-// artigos/pronomes portugueses de verdade ("a", "as", "as", "do", "no",
-// "na", "se", "me") foram deliberadamente deixadas de fora desta lista.
+// Detecção "boa o suficiente" de palavras em inglês OU português, sem
+// chamar nenhuma API: compara contra dois dicionários completos (não mais
+// listas de frequência limitadas — ver DECISOES.md para o histórico dessa
+// troca). Inglês: ~275 mil palavras (pacote "an-array-of-english-words",
+// MIT). Português: ~160 mil palavras-base (radicais do dicionário
+// hunspell "dictionary-pt-br" usado pelo LibreOffice, LGPLv3/MPL — extraído
+// sem os sufixos/flags de conjugação do hunspell). Uma palavra só é
+// identificada num idioma se aparecer no dicionário dele E não aparecer no
+// do outro (evita marcar "total", "hotel" etc., que existem nos dois).
+// Limitação conhecida e aceita por ora: como o dicionário de português é
+// só os radicais (não as conjugações completas de cada verbo), formas
+// muito conjugadas ("trabalhando", "comprou") ainda podem escapar — a
+// tradução por seleção de texto não depende dessa lista e cobre qualquer
+// palavra nesse meio tempo.
+
+// As duas listas de frequência têm uma falha de origem: palavras
+// funcionais de um idioma (artigos, pronomes, preposições, verbos
+// auxiliares) aparecem também na lista do outro por contaminação do
+// corpus, não por uso real (confirmado comparando a *posição* de cada
+// palavra nas duas listas: contaminação sempre aparece em posições bem
+// profundas, enquanto palavras realmente comuns no idioma ficam nas
+// primeiras posições). Como a regra geral exclui qualquer palavra
+// presente na lista do outro idioma, essas palavras funcionais — as mais
+// comuns em qualquer frase — ficavam sem sublinhado. Corrigido com duas
+// listas de exceção curadas à mão, uma por idioma, que forçam a
+// identificação correta independente do que a lista do outro idioma diga.
+// Palavras genuinamente ambíguas nos dois idiomas ("as", que é artigo
+// feminino plural em português e também uma palavra comum em inglês)
+// foram deliberadamente deixadas de fora das duas listas — mais seguro
+// não marcar do que marcar errado.
 const PALAVRAS_FUNCIONAIS_SEMPRE_INGLESAS = new Set([
   "the", "an",
   "you", "your", "yours", "he", "him", "his", "she", "her", "hers", "it", "its",
@@ -40,6 +48,37 @@ const PALAVRAS_FUNCIONAIS_SEMPRE_INGLESAS = new Set([
   "there", "here", "very", "just", "now", "well", "back",
 ]);
 
+const PALAVRAS_FUNCIONAIS_SEMPRE_PORTUGUESAS = new Set([
+  "que", "não", "para", "uma", "um", "uns", "mais", "muito", "muita", "muitos", "muitas",
+  "está", "estão", "estava", "estavam", "são", "ser", "será", "seria",
+  "tem", "têm", "tinha", "tinham", "fazer", "faz", "fez",
+  "com", "sem", "pelo", "pela", "pelos", "pelas",
+  "isso", "isto", "aquilo", "aqui", "ali", "lá",
+  "então", "ainda", "também", "depois", "antes", "onde", "quando", "porque", "porquê",
+  "como", "quem", "qual", "quais", "todo", "toda", "todos", "todas",
+  "outro", "outra", "outros", "outras", "sempre", "nunca",
+  "hoje", "ontem", "amanhã", "agora", "bem", "mal", "tudo", "nada",
+  "alguém", "ninguém", "cada", "pouco", "pouca", "poucos", "poucas",
+  "tanto", "tanta", "tantos", "tantas", "tão",
+  "até", "desde", "durante", "sobre", "sob", "entre", "após", "contra", "perante",
+  "aos", "das", "dos", "nas", "nos", "pra", "pro",
+]);
+
+// Artigos, contrações e pronomes básicos do português que, sendo tão
+// curtos, às vezes ficam de fora até de um dicionário completo (o
+// hunspell usado não lista "na"/"no"/"do" como palavras próprias — trata
+// como regra gramatical). Sem essas palavras no conjunto de português,
+// como elas também existem no dicionário de inglês (are/do genuinamente
+// palavras inglesas comuns também), a regra geral erraria a identificação
+// para o lado do inglês em vez de reconhecer a ambiguidade real e não
+// marcar nenhum dos dois — mais seguro do que marcar errado.
+const PALAVRAS_PORTUGUESAS_BASICAS_GARANTIDAS = [
+  "a", "as", "o", "os", "um", "uma", "uns", "umas",
+  "do", "da", "dos", "das", "no", "na", "nos", "nas",
+  "ao", "aos", "à", "às", "pelo", "pela", "pelos", "pelas",
+  "e", "se", "me", "te", "lhe", "lhes", "nos", "vos",
+];
+
 interface ConjuntosDePalavras {
   ingles: Set<string>;
   portugues: Set<string>;
@@ -56,7 +95,7 @@ function carregar(): Promise<ConjuntosDePalavras> {
     ]).then(([ingles, portugues]) => {
       const resultado: ConjuntosDePalavras = {
         ingles: new Set(ingles.default as string[]),
-        portugues: new Set(portugues.default as string[]),
+        portugues: new Set([...(portugues.default as string[]), ...PALAVRAS_PORTUGUESAS_BASICAS_GARANTIDAS]),
       };
       conjuntos = resultado;
       return resultado;
@@ -84,44 +123,54 @@ function normalizar(palavra: string) {
   return palavra.toLowerCase();
 }
 
-// Versão assíncrona — para uso fora de um loop síncrono (ex.: heurística de
-// seleção de texto solta, chamada só uma vez por seleção).
-export async function ehPalavraProvavelmenteIngles(palavra: string): Promise<boolean> {
-  if (palavra.length < 2) return false;
+function identificar(palavra: string, conjuntosCarregados: ConjuntosDePalavras): Idioma | null {
+  if (PALAVRAS_FUNCIONAIS_SEMPRE_INGLESAS.has(palavra)) return "en";
+  if (PALAVRAS_FUNCIONAIS_SEMPRE_PORTUGUESAS.has(palavra)) return "pt";
+  const emIngles = conjuntosCarregados.ingles.has(palavra);
+  const emPortugues = conjuntosCarregados.portugues.has(palavra);
+  if (emIngles && !emPortugues) return "en";
+  if (emPortugues && !emIngles) return "pt";
+  return null;
+}
+
+// Versão assíncrona — para uso fora de um loop síncrono (ex.: componente
+// de texto fora do editor, heurística de seleção solta).
+export async function identificarIdiomaDaPalavra(palavra: string): Promise<Idioma | null> {
+  if (palavra.length < 2) return null;
   const normalizada = normalizar(palavra);
-  if (PALAVRAS_FUNCIONAIS_SEMPRE_INGLESAS.has(normalizada)) return true;
-  const { ingles, portugues } = await carregar();
-  return ingles.has(normalizada) && !portugues.has(normalizada);
+  const conjuntosCarregados = await carregar();
+  return identificar(normalizada, conjuntosCarregados);
 }
 
 // Versão síncrona — para uso dentro do plugin do ProseMirror, que recalcula
-// decorações a cada transação. Antes das listas carregarem, não marca nada
-// (fica pronto assim que "aoFicarPronto" dispara).
-export function ehPalavraProvavelmenteInglesSync(palavra: string): boolean {
-  if (palavra.length < 2) return false;
+// decorações a cada transação. Antes das listas carregarem, não identifica
+// nada (fica pronto assim que "aoFicarPronto" dispara).
+export function identificarIdiomaDaPalavraSync(palavra: string): Idioma | null {
+  if (palavra.length < 2) return null;
   const normalizada = normalizar(palavra);
-  if (PALAVRAS_FUNCIONAIS_SEMPRE_INGLESAS.has(normalizada)) return true;
-  if (!conjuntos) return false;
-  return conjuntos.ingles.has(normalizada) && !conjuntos.portugues.has(normalizada);
+  if (PALAVRAS_FUNCIONAIS_SEMPRE_INGLESAS.has(normalizada)) return "en";
+  if (PALAVRAS_FUNCIONAIS_SEMPRE_PORTUGUESAS.has(normalizada)) return "pt";
+  if (!conjuntos) return null;
+  return identificar(normalizada, conjuntos);
 }
 
-// Heurística para um trecho inteiro (frase/parágrafo selecionado): considera
-// "provavelmente inglês" se pelo menos um terço das palavras reconhecíveis
-// (que aparecem em uma das duas listas) forem inglesas. Texto sem nenhuma
-// palavra reconhecível (nomes próprios, números) não ativa o botão.
-export async function trechoParecerIngles(texto: string): Promise<boolean> {
-  const { ingles, portugues } = await carregar();
+// Heurística para um trecho inteiro (frase/parágrafo selecionado): olha a
+// proporção de palavras reconhecíveis (que aparecem em uma das duas
+// listas) em cada idioma e devolve o que predominar — ou null se o texto
+// não tiver palavras reconhecíveis, ou os dois idiomas empatarem.
+export async function detectarIdiomaDoTrecho(texto: string): Promise<Idioma | null> {
+  const conjuntosCarregados = await carregar();
   const palavras = texto.toLowerCase().match(/[a-zà-öø-ÿ']+/gi) ?? [];
-  let reconhecidas = 0;
   let inglesas = 0;
+  let portuguesas = 0;
   for (const palavra of palavras) {
-    const funcionalInglesa = PALAVRAS_FUNCIONAIS_SEMPRE_INGLESAS.has(palavra);
-    const emIngles = funcionalInglesa || ingles.has(palavra);
-    const emPortugues = !funcionalInglesa && portugues.has(palavra);
-    if (!emIngles && !emPortugues) continue;
-    reconhecidas += 1;
-    if (emIngles && !emPortugues) inglesas += 1;
+    const idioma = identificar(palavra, conjuntosCarregados);
+    if (idioma === "en") inglesas += 1;
+    else if (idioma === "pt") portuguesas += 1;
   }
-  if (reconhecidas === 0) return false;
-  return inglesas / reconhecidas >= 1 / 3;
+  const reconhecidas = inglesas + portuguesas;
+  if (reconhecidas === 0) return null;
+  const proporcaoVencedora = Math.max(inglesas, portuguesas) / reconhecidas;
+  if (proporcaoVencedora < 1 / 3) return null;
+  return inglesas === portuguesas ? null : inglesas > portuguesas ? "en" : "pt";
 }

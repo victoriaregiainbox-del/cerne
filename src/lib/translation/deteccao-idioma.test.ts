@@ -1,55 +1,65 @@
 import { describe, expect, it } from "vitest";
 
-import { ehPalavraProvavelmenteIngles, trechoParecerIngles } from "./deteccao-idioma";
+import { identificarIdiomaDaPalavra, detectarIdiomaDoTrecho } from "./deteccao-idioma";
 
-describe("ehPalavraProvavelmenteIngles", () => {
+describe("identificarIdiomaDaPalavra", () => {
   it("reconhece uma palavra comum em inglês", async () => {
-    expect(await ehPalavraProvavelmenteIngles("hello")).toBe(true);
-    expect(await ehPalavraProvavelmenteIngles("beautiful")).toBe(true);
+    expect(await identificarIdiomaDaPalavra("hello")).toBe("en");
+    expect(await identificarIdiomaDaPalavra("beautiful")).toBe("en");
   });
 
-  it("não marca uma palavra comum em português", async () => {
-    expect(await ehPalavraProvavelmenteIngles("também")).toBe(false);
-    expect(await ehPalavraProvavelmenteIngles("porque")).toBe(false);
+  it("reconhece uma palavra comum em português", async () => {
+    expect(await identificarIdiomaDaPalavra("também")).toBe("pt");
+    expect(await identificarIdiomaDaPalavra("porque")).toBe("pt");
   });
 
-  it("não marca palavras que existem nos dois idiomas", async () => {
-    expect(await ehPalavraProvavelmenteIngles("total")).toBe(false);
-    expect(await ehPalavraProvavelmenteIngles("hotel")).toBe(false);
+  it("não identifica palavras que existem nos dois idiomas", async () => {
+    expect(await identificarIdiomaDaPalavra("total")).toBe(null);
+    expect(await identificarIdiomaDaPalavra("hotel")).toBe(null);
   });
 
   it("ignora textos muito curtos", async () => {
-    expect(await ehPalavraProvavelmenteIngles("a")).toBe(false);
+    expect(await identificarIdiomaDaPalavra("a")).toBe(null);
   });
 
   it("reconhece palavras funcionais curtas do inglês (is, the, and, that...)", async () => {
-    expect(await ehPalavraProvavelmenteIngles("is")).toBe(true);
-    expect(await ehPalavraProvavelmenteIngles("the")).toBe(true);
-    expect(await ehPalavraProvavelmenteIngles("and")).toBe(true);
-    expect(await ehPalavraProvavelmenteIngles("that")).toBe(true);
-    expect(await ehPalavraProvavelmenteIngles("are")).toBe(true);
+    expect(await identificarIdiomaDaPalavra("is")).toBe("en");
+    expect(await identificarIdiomaDaPalavra("the")).toBe("en");
+    expect(await identificarIdiomaDaPalavra("and")).toBe("en");
+    expect(await identificarIdiomaDaPalavra("that")).toBe("en");
+    expect(await identificarIdiomaDaPalavra("are")).toBe("en");
   });
 
-  it("não marca palavras funcionais que também são portuguesas de verdade", async () => {
-    expect(await ehPalavraProvavelmenteIngles("do")).toBe(false);
-    expect(await ehPalavraProvavelmenteIngles("no")).toBe(false);
-    expect(await ehPalavraProvavelmenteIngles("na")).toBe(false);
-    expect(await ehPalavraProvavelmenteIngles("se")).toBe(false);
-    expect(await ehPalavraProvavelmenteIngles("me")).toBe(false);
-    expect(await ehPalavraProvavelmenteIngles("as")).toBe(false);
+  it("reconhece palavras funcionais curtas do português (que, para, com, são...)", async () => {
+    expect(await identificarIdiomaDaPalavra("que")).toBe("pt");
+    expect(await identificarIdiomaDaPalavra("para")).toBe("pt");
+    expect(await identificarIdiomaDaPalavra("com")).toBe("pt");
+    expect(await identificarIdiomaDaPalavra("são")).toBe("pt");
+  });
+
+  it("reconhece 'se' como português (não é uma palavra inglesa real)", async () => {
+    expect(await identificarIdiomaDaPalavra("se")).toBe("pt");
+  });
+
+  it("não marca palavras genuinamente ambíguas nos dois idiomas", async () => {
+    expect(await identificarIdiomaDaPalavra("do")).toBe(null);
+    expect(await identificarIdiomaDaPalavra("no")).toBe(null);
+    expect(await identificarIdiomaDaPalavra("na")).toBe(null);
+    expect(await identificarIdiomaDaPalavra("me")).toBe(null);
+    expect(await identificarIdiomaDaPalavra("as")).toBe(null);
   });
 });
 
-describe("trechoParecerIngles", () => {
+describe("detectarIdiomaDoTrecho", () => {
   it("reconhece uma frase em inglês", async () => {
-    expect(await trechoParecerIngles("The quick brown fox jumps over the lazy dog")).toBe(true);
+    expect(await detectarIdiomaDoTrecho("The quick brown fox jumps over the lazy dog")).toBe("en");
   });
 
-  it("não marca uma frase em português", async () => {
-    expect(await trechoParecerIngles("O estudo de hoje foi bastante produtivo")).toBe(false);
+  it("reconhece uma frase em português", async () => {
+    expect(await detectarIdiomaDoTrecho("O estudo de hoje foi bastante produtivo")).toBe("pt");
   });
 
-  it("não marca um texto sem nenhuma palavra reconhecível", async () => {
-    expect(await trechoParecerIngles("Xy Zqw 12345")).toBe(false);
+  it("não identifica um texto sem nenhuma palavra reconhecível", async () => {
+    expect(await detectarIdiomaDoTrecho("Qzxvbnm Wkjhgfds Ptrewq 98765")).toBe(null);
   });
 });

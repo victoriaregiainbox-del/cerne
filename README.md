@@ -32,17 +32,30 @@ Na pasta do projeto, rode:
 npm install
 ```
 
-### 3. Crie um banco de dados PostgreSQL gratuito (Neon)
+### 3. Crie um banco de dados PostgreSQL gratuito (Supabase)
 
-1. Acesse [neon.com](https://neon.com) e crie uma conta gratuita.
-2. Crie um novo projeto (qualquer nome, ex.: "cerne").
-3. Na tela do projeto, copie a "Connection string" (endereço de conexão).
+1. Acesse [supabase.com](https://supabase.com) e crie uma conta gratuita.
+2. Clique em "New project" (qualquer nome, ex.: "cerne") e escolha uma região
+   próxima (ex.: São Paulo/`sa-east-1`).
+3. Depois que o projeto terminar de criar, clique em "Connect" no topo da
+   página. Você vai precisar de **duas** strings dali (guarde as duas, o
+   próximo passo pede as duas):
+   - **Transaction pooler** (porta 6543) → vai virar `DATABASE_URL`.
+   - **Session pooler** (porta 5432) → vai virar `DIRECT_URL`.
+
+   Não digite esses endereços de cabeça — o número depois de "aws-" muda por
+   projeto, então sempre copie exatamente o que a tela "Connect" mostra.
 
 ### 4. Configure as variáveis de ambiente
 
 1. Copie o arquivo `.env.example` e renomeie a cópia para `.env`.
-2. Cole o endereço do Neon no lugar de `DATABASE_URL`.
-3. Gere um valor aleatório para `AUTH_SECRET` rodando:
+2. Cole a string "Transaction pooler" em `DATABASE_URL` e acrescente
+   `?pgbouncer=true` no final dela.
+3. Cole a string "Session pooler" em `DIRECT_URL` (sem o `?pgbouncer=true`).
+4. Nas duas, troque `[YOUR-PASSWORD]` pela senha do banco que você definiu ao
+   criar o projeto (ou redefina em Project Settings → Database, se não
+   lembrar mais).
+5. Gere um valor aleatório para `AUTH_SECRET` rodando:
 
    ```bash
    npx auth secret
@@ -267,16 +280,15 @@ passar pela revisão completa do Google.
 
 ### Backup dos seus dados
 
-- **Banco de dados (Neon)**: o plano gratuito do Neon mantém automaticamente
-  um histórico recente do banco (restauração por ponto no tempo) — confira
-  o período de retenção atual no painel do seu projeto Neon, em "Backups"
-  ou "Restore". Não é preciso configurar nada à parte.
+- **Banco de dados (Supabase)**: o plano gratuito do Supabase mantém backups
+  diários automáticos com alguns dias de retenção — confira o painel do seu
+  projeto, em Database → Backups. Não é preciso configurar nada à parte.
 - **Materiais (PDFs e imagens)**: use o botão "Fazer backup no Google
   Drive" de cada material importante na biblioteca — copia o arquivo para
   uma pasta própria ("Materiais do Cerne") na sua conta do Google,
   independente do Vercel Blob.
 - Não existe hoje um botão único de "exportar tudo" (anotações, trilhas,
-  histórico) — para isso, o backup do próprio Neon é a rede de segurança.
+  histórico) — para isso, o backup do próprio Supabase é a rede de segurança.
 
 ### Sobre convidar outras pessoas
 
@@ -284,7 +296,7 @@ Tudo acima assume uso pessoal. Se um dia você quiser que outras pessoas
 criem conta no Cerne, vale revisar antes: (1) publicar a tela de
 consentimento OAuth do Google passa a ser necessário, não só recomendado,
 e o Google pode exigir uma revisão de verificação para os escopos de
-Calendar/Drive; (2) o plano gratuito do Neon e da Vercel têm limites de uso
+Calendar/Drive; (2) o plano gratuito do Supabase e da Vercel têm limites de uso
 que valem a pena checar antes de crescer; (3) a geração de estrutura por IA
 (Anthropic) e o assistente de estudos (OpenAI) têm custo por uso — mais
 gente usando aumenta esse custo em duas contas separadas. Nada disso

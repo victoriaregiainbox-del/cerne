@@ -9,6 +9,37 @@
 // dessa lista) continua funcionando em qualquer palavra, em qualquer lugar
 // do portal.
 
+// As duas listas de frequência têm uma falha de origem: várias palavras
+// funcionais em inglês (artigos, pronomes, preposições, verbos auxiliares —
+// "is", "the", "and", "are", "that"...) aparecem também na lista de
+// português por contaminação do corpus (não por serem palavras portuguesas
+// de verdade). Como a regra geral é "só marca se NÃO estiver na lista de
+// português", essas palavras curtíssimas e comuníssimas ficavam sem
+// sublinhado — exatamente o oposto do esperado, já que são as primeiras que
+// aparecem em qualquer frase em inglês. Corrigido com uma lista de exceção:
+// palavras funcionais do inglês confirmadas (por posição no ranking) como
+// sem uso real equivalente em português ficam sempre marcadas como inglês,
+// não importa o que a lista de português diga. Palavras que também são
+// artigos/pronomes portugueses de verdade ("a", "as", "as", "do", "no",
+// "na", "se", "me") foram deliberadamente deixadas de fora desta lista.
+const PALAVRAS_FUNCIONAIS_SEMPRE_INGLESAS = new Set([
+  "the", "an",
+  "you", "your", "yours", "he", "him", "his", "she", "her", "hers", "it", "its",
+  "we", "us", "our", "ours", "they", "them", "their", "theirs",
+  "this", "that", "these", "those", "who", "whom", "whose", "which", "what",
+  "is", "are", "am", "was", "were", "be", "been", "being",
+  "have", "has", "had", "having", "will", "would", "shall", "should",
+  "can", "could", "may", "might", "must", "does", "did", "doing",
+  "in", "on", "at", "by", "for", "with", "about", "into", "through", "during",
+  "before", "after", "above", "below", "to", "from", "up", "down", "over",
+  "under", "out", "off", "of",
+  "and", "but", "or", "nor", "so", "yet", "if", "because", "while",
+  "although", "though", "since", "unless", "until",
+  "how", "when", "where", "why", "not", "all", "any", "each", "few",
+  "more", "most", "other", "such", "only", "own", "same", "than", "then",
+  "there", "here", "very", "just", "now", "well", "back",
+]);
+
 interface ConjuntosDePalavras {
   ingles: Set<string>;
   portugues: Set<string>;
@@ -57,8 +88,9 @@ function normalizar(palavra: string) {
 // seleção de texto solta, chamada só uma vez por seleção).
 export async function ehPalavraProvavelmenteIngles(palavra: string): Promise<boolean> {
   if (palavra.length < 2) return false;
-  const { ingles, portugues } = await carregar();
   const normalizada = normalizar(palavra);
+  if (PALAVRAS_FUNCIONAIS_SEMPRE_INGLESAS.has(normalizada)) return true;
+  const { ingles, portugues } = await carregar();
   return ingles.has(normalizada) && !portugues.has(normalizada);
 }
 
@@ -66,8 +98,10 @@ export async function ehPalavraProvavelmenteIngles(palavra: string): Promise<boo
 // decorações a cada transação. Antes das listas carregarem, não marca nada
 // (fica pronto assim que "aoFicarPronto" dispara).
 export function ehPalavraProvavelmenteInglesSync(palavra: string): boolean {
-  if (!conjuntos || palavra.length < 2) return false;
+  if (palavra.length < 2) return false;
   const normalizada = normalizar(palavra);
+  if (PALAVRAS_FUNCIONAIS_SEMPRE_INGLESAS.has(normalizada)) return true;
+  if (!conjuntos) return false;
   return conjuntos.ingles.has(normalizada) && !conjuntos.portugues.has(normalizada);
 }
 
@@ -81,8 +115,9 @@ export async function trechoParecerIngles(texto: string): Promise<boolean> {
   let reconhecidas = 0;
   let inglesas = 0;
   for (const palavra of palavras) {
-    const emIngles = ingles.has(palavra);
-    const emPortugues = portugues.has(palavra);
+    const funcionalInglesa = PALAVRAS_FUNCIONAIS_SEMPRE_INGLESAS.has(palavra);
+    const emIngles = funcionalInglesa || ingles.has(palavra);
+    const emPortugues = !funcionalInglesa && portugues.has(palavra);
     if (!emIngles && !emPortugues) continue;
     reconhecidas += 1;
     if (emIngles && !emPortugues) inglesas += 1;

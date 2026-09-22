@@ -21,6 +21,23 @@ describe("ehPalavraProvavelmenteIngles", () => {
   it("ignora textos muito curtos", async () => {
     expect(await ehPalavraProvavelmenteIngles("a")).toBe(false);
   });
+
+  it("reconhece palavras funcionais curtas do inglês (is, the, and, that...)", async () => {
+    expect(await ehPalavraProvavelmenteIngles("is")).toBe(true);
+    expect(await ehPalavraProvavelmenteIngles("the")).toBe(true);
+    expect(await ehPalavraProvavelmenteIngles("and")).toBe(true);
+    expect(await ehPalavraProvavelmenteIngles("that")).toBe(true);
+    expect(await ehPalavraProvavelmenteIngles("are")).toBe(true);
+  });
+
+  it("não marca palavras funcionais que também são portuguesas de verdade", async () => {
+    expect(await ehPalavraProvavelmenteIngles("do")).toBe(false);
+    expect(await ehPalavraProvavelmenteIngles("no")).toBe(false);
+    expect(await ehPalavraProvavelmenteIngles("na")).toBe(false);
+    expect(await ehPalavraProvavelmenteIngles("se")).toBe(false);
+    expect(await ehPalavraProvavelmenteIngles("me")).toBe(false);
+    expect(await ehPalavraProvavelmenteIngles("as")).toBe(false);
+  });
 });
 
 describe("trechoParecerIngles", () => {

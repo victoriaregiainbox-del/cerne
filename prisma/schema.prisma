@@ -44,6 +44,9 @@ model User {
   notifyGoalAtRiskEmail    Boolean @default(true)
   notifyWeeklyReportEmail  Boolean @default(true)
 
+  // Tradução inglês↔português ao passar o mouse (ver src/components/translation)
+  hoverTranslationEnabled Boolean @default(true)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -61,8 +64,41 @@ model User {
   achievements        UserAchievement[]
   notifications       Notification[]
   weeklyReports       WeeklyReport[]
+  vocabularyEntries   VocabularyEntry[]
 
   @@map("users")
+}
+
+// Cache de traduções (palavra ou trecho) — evita pagar/chamar a API de novo
+// para o mesmo texto. Uma linha por combinação exata de texto+idiomas+tipo.
+model TranslationCache {
+  id         String   @id @default(cuid())
+  sourceText String // texto original já normalizado (trim + minúsculas)
+  sourceLang String // "en" | "pt"
+  targetLang String // "en" | "pt"
+  kind       String // "palavra" (dicionário via Claude) | "texto" (frase/parágrafo via Google)
+  provider   String // "claude" | "google"
+  result     Json // formato depende de "kind" (ver src/lib/translation/types.ts)
+  createdAt  DateTime @default(now())
+
+  @@unique([sourceText, sourceLang, targetLang, kind])
+  @@map("translation_cache")
+}
+
+// "Meu vocabulário" — palavras que a pessoa marcou para revisar depois,
+// junto da frase de onde vieram (contexto de uso).
+model VocabularyEntry {
+  id          String   @id @default(cuid())
+  userId      String
+  word        String
+  translation String
+  sentence    String?
+  createdAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("vocabulary_entries")
 }
 
 enum Theme {

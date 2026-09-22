@@ -141,6 +141,40 @@ Sem isso configurado, o Cerne continua funcionando normalmente — só o envio
 de PDF/imagem na biblioteca de materiais fica indisponível (materiais do
 tipo "link" não precisam disso).
 
+## Como ativar a tradução inglês ↔ português
+
+O recurso de tradução (balão ao passar o mouse nas anotações, tradução de
+trechos selecionados e o tradutor embutido) usa dois serviços diferentes,
+cada um no que faz melhor:
+
+- **Palavra isolada** (o balão com tradução, classe gramatical e
+  alternativas): usa a mesma `ANTHROPIC_API_KEY` que você já configurou para
+  gerar trilhas — se ela já estiver no seu `.env`, não precisa fazer nada
+  para essa parte.
+- **Frase ou parágrafo selecionado**: usa a Google Cloud Translation, que
+  precisa de uma chave própria. Passo a passo:
+
+1. Acesse [console.cloud.google.com](https://console.cloud.google.com) e
+   entre com uma conta Google (pode ser a mesma do login do Cerne).
+2. Crie um projeto novo (menu do topo → "Novo projeto"). Dê um nome, ex.:
+   "cerne-traducao".
+3. No campo de busca do topo, digite "Cloud Translation API", abra o
+   resultado e clique em "Ativar" (a primeira vez pode pedir para vincular
+   uma forma de pagamento — não tem cobrança automática além do que você
+   usar, e a Google dá um crédito de uso gratuito para contas novas).
+4. No menu à esquerda, vá em "APIs e serviços" → "Credenciais".
+5. Clique em "Criar credenciais" → "Chave de API". Copie o valor gerado.
+6. (Recomendado) Clique em "Restringir chave" e, em "Restrições de API",
+   marque só "Cloud Translation API" — assim essa chave não serve para mais
+   nada caso vaze.
+7. Cole o valor no seu `.env`, na linha `GOOGLE_TRANSLATE_API_KEY`.
+8. Pare o servidor (Ctrl+C) e rode `npm run dev` de novo.
+
+Sem a `GOOGLE_TRANSLATE_API_KEY` configurada, o balão de palavra isolada nas
+anotações continua funcionando normalmente (só depende da Anthropic); apenas
+a tradução de frases/parágrafos selecionados mostra uma mensagem de erro
+amigável até a chave ser configurada.
+
 ## Como publicar o Cerne na internet
 
 Este passo a passo assume que o Cerne é para seu uso pessoal (só você faz

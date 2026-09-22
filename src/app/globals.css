@@ -383,6 +383,25 @@ body {
   border-radius: 1px;
 }
 
+/* Palavra em inglês reconhecida pelo recurso de tradução (ver
+ * src/lib/translation) — sublinhado pontilhado discreto, tanto dentro do
+ * editor de anotações quanto em qualquer texto fora dele (o mesmo seletor de
+ * classe é reaproveitado por TextoComTraducao). */
+.cerne-palavra-traduzivel {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-decoration-color: var(--color-fg-subtle);
+  text-underline-offset: 3px;
+  border-radius: 2px;
+  transition: background-color 0.15s ease;
+}
+
+.cerne-palavra-traduzivel:hover,
+.cerne-palavra-traduzivel:focus-visible {
+  background-color: var(--color-primary-soft-bg);
+  text-decoration-color: var(--color-primary);
+}
+
 /* Scrollbar temática (dark/light conforme --color-*), usada nos menus e
  * popovers do Design System (Select, listas longas dentro de um popover)
  * para nunca mostrar a barra de rolagem cinza padrão do sistema operacional. */

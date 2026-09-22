@@ -6,6 +6,7 @@ import { obterStatusIntegracao } from "@/lib/google/service";
 import { obterPreferenciasNotificacao } from "@/lib/notifications/service";
 import { ConfiguracoesGoogle } from "@/components/google/configuracoes-google";
 import { PreferenciasNotificacoes } from "@/components/notifications/preferencias-notificacoes";
+import { PreferenciaTraducaoCard } from "@/components/translation/preferencia-traducao-card";
 
 export const metadata = {
   title: "Configurações — Cerne",
@@ -41,6 +42,7 @@ export default async function ConfiguracoesPage({
       ) : null}
 
       <PreferenciasNotificacoes preferencias={preferenciasNotificacao} />
+      <PreferenciaTraducaoCard />
       <ConfiguracoesGoogle status={status} />
     </main>
   );

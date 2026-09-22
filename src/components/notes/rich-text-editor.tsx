@@ -15,6 +15,7 @@ import {
   Strikethrough,
   Code as CodeIcon,
   RemoveFormatting,
+  Languages,
   Heading1,
   Heading2,
   Heading3,
@@ -40,6 +41,7 @@ import { AtalhoDeTitulo } from "@/components/notes/atalho-de-titulo";
 import { AtalhoSeparador } from "@/components/notes/atalho-separador";
 import { AtalhoDeLista } from "@/components/notes/atalho-de-lista";
 import { AtalhosNotion } from "@/components/notes/atalhos-notion";
+import { TraducaoAoPassarMouse } from "@/components/notes/traducao-ao-passar-mouse";
 
 export const CONTEUDO_ANOTACAO_VAZIA: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -86,6 +88,7 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
       AtalhoDeTitulo,
       AtalhoSeparador,
       AtalhoDeLista,
+      TraducaoAoPassarMouse.configure({ editavel }),
       AtalhosNotion.configure({
         aoAlternarLink: alternarLink,
         aoAbrirColorPicker: () => {
@@ -377,8 +380,33 @@ function BarraDeFormatacaoFlutuante({
       >
         <Heading2 className="h-4 w-4" />
       </BotaoFormato>
+      <BotaoFormato rotulo="Traduzir seleção" aoClicar={() => traduzirSelecao(editor)} className="w-full">
+        <Languages className="h-4 w-4" />
+      </BotaoFormato>
     </div>
   );
+}
+
+// Dispara o balão de tradução (TraducaoGlobalProvider, montado em
+// layout.tsx) para o texto atualmente selecionado no editor — via evento
+// customizado porque o provedor mora em outro ponto da árvore de
+// componentes, mesmo padrão já usado para os atalhos de cor/menu flutuante.
+function traduzirSelecao(editor: Editor) {
+  const { from, to } = editor.state.selection;
+  if (from === to) return;
+  const texto = editor.state.doc.textBetween(from, to, " ").trim();
+  if (!texto) return;
+
+  const selecaoDom = window.getSelection();
+  let rect: DOMRect;
+  if (selecaoDom && selecaoDom.rangeCount > 0 && !selecaoDom.isCollapsed) {
+    rect = selecaoDom.getRangeAt(0).getBoundingClientRect();
+  } else {
+    const coordenadas = editor.view.coordsAtPos(from);
+    rect = new DOMRect(coordenadas.left, coordenadas.top, coordenadas.right - coordenadas.left, coordenadas.bottom - coordenadas.top);
+  }
+
+  window.dispatchEvent(new CustomEvent("cerne:traduzir-selecao", { detail: { texto, rect } }));
 }
 
 // Barra de formatação fixa no topo do editor

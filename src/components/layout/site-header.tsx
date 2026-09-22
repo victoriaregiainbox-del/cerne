@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { GlobalSearchButton } from "@/components/search/global-search-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { TranslatorPanelButton } from "@/components/translation/translator-panel-button";
 
 export function SiteHeader() {
   const { status } = useSession();
@@ -56,6 +57,7 @@ export function SiteHeader() {
           {status === "authenticated" ? (
             <>
               <GlobalSearchButton />
+              <TranslatorPanelButton />
               <NotificationBell />
               <Link
                 href="/configuracoes"

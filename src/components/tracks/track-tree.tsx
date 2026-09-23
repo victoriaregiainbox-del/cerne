@@ -59,6 +59,14 @@ type EixoT = Trilha["axes"][number];
 type ModuloT = EixoT["modules"][number];
 type TopicoT = ModuloT["topics"][number];
 
+const TAMANHO_MINIMO_NOME = 2; // mesmo mínimo da validação do servidor (validation/tracks.ts)
+const TAMANHO_MAXIMO_NOME = 140;
+
+// Nome editável no lugar (eixo, módulo, tópico, subtópico): o lápis fica
+// sempre visível (antes só aparecia ao passar o mouse — invisível no
+// celular e fácil de nunca perceber que dava para renomear), valida antes
+// de mandar e mostra o erro em vez de fechar em silêncio quando o servidor
+// recusa ou falha.
 function TituloEditavel({
   valor,
   onSalvar,
@@ -66,12 +74,14 @@ function TituloEditavel({
   tamanho = "md",
 }: {
   valor: string;
-  onSalvar: (novoValor: string) => void;
+  onSalvar: (novoValor: string) => void | Promise<void>;
   className?: string;
   tamanho?: "md" | "sm";
 }) {
   const [editando, setEditando] = useState(false);
   const [rascunho, setRascunho] = useState(valor);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
 
   if (!editando) {
     return (
@@ -79,43 +89,90 @@ function TituloEditavel({
         type="button"
         onClick={() => {
           setRascunho(valor);
+          setErro(null);
           setEditando(true);
         }}
+        aria-label={`Renomear "${valor}"`}
+        title="Clique para renomear"
         className={`group flex items-center gap-1.5 text-left ${className ?? ""}`}
       >
         <span className={tamanho === "sm" ? "text-sm" : "font-medium text-fg"}>{valor}</span>
-        <Pencil className="h-3 w-3 text-fg-subtle opacity-0 group-hover:opacity-100" />
+        <Pencil className="h-3 w-3 shrink-0 text-fg-subtle opacity-60 group-hover:opacity-100 group-focus-visible:opacity-100" />
       </button>
     );
   }
 
-  function confirmar() {
-    if (rascunho.trim() && rascunho !== valor) onSalvar(rascunho.trim());
-    setEditando(false);
+  async function confirmar() {
+    const novo = rascunho.trim();
+    if (novo === valor) {
+      setEditando(false);
+      return;
+    }
+    if (novo.length < TAMANHO_MINIMO_NOME) {
+      setErro(`O nome precisa ter pelo menos ${TAMANHO_MINIMO_NOME} letras.`);
+      return;
+    }
+    if (novo.length > TAMANHO_MAXIMO_NOME) {
+      setErro(`O nome pode ter no máximo ${TAMANHO_MAXIMO_NOME} letras.`);
+      return;
+    }
+
+    setSalvando(true);
+    setErro(null);
+    try {
+      await onSalvar(novo);
+      setEditando(false);
+    } catch {
+      setErro("Não foi possível salvar o novo nome. Tente de novo.");
+    } finally {
+      setSalvando(false);
+    }
   }
 
   return (
-    <div className="flex items-center gap-1.5">
-      <Input
-        autoFocus
-        value={rascunho}
-        onChange={(event) => setRascunho(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") confirmar();
-          if (event.key === "Escape") setEditando(false);
-        }}
-        className={tamanho === "sm" ? "h-7 text-sm" : "h-8"}
-      />
-      <button type="button" onClick={confirmar} className="rounded p-1 text-success hover:bg-success-soft-bg">
-        <Check className="h-4 w-4" />
-      </button>
-      <button
-        type="button"
-        onClick={() => setEditando(false)}
-        className="rounded p-1 text-fg-subtle hover:bg-bg-subtle"
-      >
-        <X className="h-4 w-4" />
-      </button>
+    <div className="space-y-1">
+      <div className="flex items-center gap-1.5">
+        <Input
+          autoFocus
+          value={rascunho}
+          maxLength={TAMANHO_MAXIMO_NOME}
+          disabled={salvando}
+          aria-label="Novo nome"
+          aria-invalid={erro ? true : undefined}
+          onChange={(event) => {
+            setRascunho(event.target.value);
+            setErro(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") void confirmar();
+            if (event.key === "Escape") setEditando(false);
+          }}
+          className={tamanho === "sm" ? "h-7 text-sm" : "h-8"}
+        />
+        <button
+          type="button"
+          onClick={() => void confirmar()}
+          disabled={salvando}
+          aria-label="Salvar novo nome"
+          className="rounded p-1 text-success hover:bg-success-soft-bg disabled:opacity-60"
+        >
+          <Check className="h-4 w-4" />
+        </button>
+        <button
+          type="button"
+          onClick={() => setEditando(false)}
+          disabled={salvando}
+          aria-label="Cancelar renomeação"
+          className="rounded p-1 text-fg-subtle hover:bg-bg-subtle disabled:opacity-60"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      {erro ? (
+        <p role="alert" className="text-xs text-danger">
+          {erro}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -701,7 +758,17 @@ function TopicRow({
     <div id={`topico-${topico.id}`} className="space-y-1 rounded-md transition-colors">
       <div className="flex items-center gap-2 rounded-md py-1 hover:bg-surface">
         {alcaDeArrasto}
-        <span className="flex-1 text-sm text-fg">{topico.title}</span>
+        <div className="min-w-0 flex-1">
+          <TituloEditavel
+            valor={topico.title}
+            tamanho="sm"
+            className="text-fg"
+            onSalvar={async (novoTitulo) => {
+              await atualizarTopicoAction(trilhaId, topico.id, { titulo: novoTitulo });
+              onMudou();
+            }}
+          />
+        </div>
         <button
           type="button"
           onClick={() => onAbrirSessao({ moduleId, topicId: topico.id, titulo: topico.title })}
@@ -734,7 +801,17 @@ function TopicRow({
         <ul className="ml-6 space-y-1 border-l border-border pl-3">
           {topico.subtopics.map((sub) => (
             <li key={sub.id} className="flex items-center gap-2 py-0.5">
-              <span className="flex-1 text-sm text-fg-muted">{sub.title}</span>
+              <div className="min-w-0 flex-1">
+                <TituloEditavel
+                  valor={sub.title}
+                  tamanho="sm"
+                  className="text-fg-muted"
+                  onSalvar={async (novoTitulo) => {
+                    await atualizarTopicoAction(trilhaId, sub.id, { titulo: novoTitulo });
+                    onMudou();
+                  }}
+                />
+              </div>
               <TopicStatusSelect
                 value={sub.status as TopicStatus}
                 onChange={async (novoStatus) => {

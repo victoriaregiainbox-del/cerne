@@ -8,7 +8,7 @@ import { Languages } from "lucide-react";
 import { BalaoTraducao } from "@/components/translation/balao-traducao";
 import { salvarPalavraVocabularioAction } from "@/lib/vocabulary/actions";
 import { buscarTraducaoPalavra, buscarTraducaoTexto, falarEmIngles } from "@/lib/translation/client";
-import { prepararDeteccaoDeIdioma, detectarIdiomaDoTrecho } from "@/lib/translation/deteccao-idioma";
+import { detectarIdiomaDoTrecho } from "@/lib/translation/deteccao-idioma";
 import { calcularPosicaoFlutuante } from "@/lib/translation/posicionamento";
 import type { Idioma, ResultadoTraducaoPalavra, ResultadoTraducaoTexto } from "@/lib/translation/types";
 
@@ -66,10 +66,6 @@ export function TraducaoGlobalProvider() {
   const elementoAtualRef = useRef<HTMLElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const dentroDoBalaoRef = useRef(false);
-
-  useEffect(() => {
-    prepararDeteccaoDeIdioma();
-  }, []);
 
   const cancelarFechamento = useCallback(() => {
     if (timeoutFechamentoRef.current) {
@@ -260,7 +256,12 @@ export function TraducaoGlobalProvider() {
   useEffect(() => {
     if (status !== "authenticated") return;
 
-    function aoMudarSelecao() {
+    // "selectionchange" dispara a cada pixel arrastado — espera a seleção
+    // assentar antes de fazer qualquer trabalho (e de carregar os
+    // dicionários pela primeira vez).
+    let temporizador: number | null = null;
+
+    function avaliarSelecao() {
       const selecao = window.getSelection();
       const texto = selecao?.toString().trim() ?? "";
       if (!selecao || selecao.isCollapsed || texto.length < 2 || texto.length > 400) {
@@ -284,8 +285,16 @@ export function TraducaoGlobalProvider() {
       });
     }
 
+    function aoMudarSelecao() {
+      if (temporizador) window.clearTimeout(temporizador);
+      temporizador = window.setTimeout(avaliarSelecao, 250);
+    }
+
     document.addEventListener("selectionchange", aoMudarSelecao);
-    return () => document.removeEventListener("selectionchange", aoMudarSelecao);
+    return () => {
+      document.removeEventListener("selectionchange", aoMudarSelecao);
+      if (temporizador) window.clearTimeout(temporizador);
+    };
   }, [status]);
 
   // Pedido de tradução vindo do menu flutuante do editor de anotações (botão

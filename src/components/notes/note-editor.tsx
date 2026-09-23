@@ -352,7 +352,10 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial }: NoteEdi
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-end">
+      {/* Altura reservada: o indicador aparece/some/troca de texto a cada
+          salvamento, e sem isso a página inteira "pulava" para cima e para
+          baixo enquanto a pessoa digitava. */}
+      <div className="flex min-h-5 items-center justify-end" role="status" aria-live="polite">
         <IndicadorDeSalvamento status={status} ultimoSalvamentoEm={ultimoSalvamentoEm} erro={erro} onTentarNovamente={flushAgora} />
       </div>
 
@@ -437,7 +440,7 @@ function IndicadorDeSalvamento({
 }) {
   if (status === "salvando") {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs text-fg-muted">
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-fg-muted">
         <Loader2 className="h-3.5 w-3.5 animate-spin" /> Salvando...
       </span>
     );
@@ -456,7 +459,7 @@ function IndicadorDeSalvamento({
 
   if (status === "salvo" && ultimoSalvamentoEm) {
     return (
-      <span className="inline-flex items-center gap-1.5 text-xs text-success">
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-success">
         <Check className="h-3.5 w-3.5" /> Salvo às{" "}
         {ultimoSalvamentoEm.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}
       </span>

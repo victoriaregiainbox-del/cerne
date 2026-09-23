@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { EditorContent, useEditor, type Editor, type JSONContent } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
 import HighlightExtensao from "@tiptap/extension-highlight";
 import { TextStyle as TextStyleExtensao } from "@tiptap/extension-text-style";
 import { Color } from "@tiptap/extension-color";
-import Underline from "@tiptap/extension-underline";
 import {
   Bold as BoldIcon,
   Italic as ItalicIcon,
@@ -42,6 +41,7 @@ import { AtalhoSeparador } from "@/components/notes/atalho-separador";
 import { AtalhoDeLista } from "@/components/notes/atalho-de-lista";
 import { AtalhosNotion } from "@/components/notes/atalhos-notion";
 import { TraducaoAoPassarMouse } from "@/components/notes/traducao-ao-passar-mouse";
+import { ListaDeMarcadores, ListaNumerada } from "@/components/notes/listas-sem-conversao-automatica";
 
 export const CONTEUDO_ANOTACAO_VAZIA: JSONContent = { type: "doc", content: [{ type: "paragraph" }] };
 
@@ -67,10 +67,19 @@ interface RichTextEditorProps {
 // de extensões do Tiptap lê e escreve o mesmo formato de JSON
 // (Note.contentJson), então uma anotação somente-leitura usa este mesmo
 // componente com editavel=false em vez de um renderizador em separado.
-export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSairDoFoco, className }: RichTextEditorProps) {
+// Memoizado: o formulário pai re-renderiza a cada mudança de status do
+// autosave (salvando/salvo), e o editor não tem nada a refazer nesses casos.
+export const RichTextEditor = memo(function RichTextEditor({
+  conteudoInicial,
+  editavel = true,
+  onMudar,
+  onSairDoFoco,
+  className,
+}: RichTextEditorProps) {
   const [menuOcultoManualmente, setMenuOcultoManualmente] = useState(false);
   const [menuForcadoPorAtalho, setMenuForcadoPorAtalho] = useState(false);
   const [colorPickerAberto, setColorPickerAberto] = useState(false);
+  const ultimoEmitidoRef = useRef<JSONContent | null>(null);
 
   const editor = useEditor({
     // O codeBlock padrão do StarterKit continua ativo (não desabilitado) só
@@ -78,12 +87,16 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
     // continuem abrindo normalmente — o botão da barra de ferramentas, porém,
     // agora sempre insere o novo CodeMirrorBlock, com editor de verdade.
     extensions: [
-      StarterKit,
+      // As listas saem do StarterKit só para trocá-las por versões sem
+      // conversão automática de "+ ", "- ", "* " e "1. " (ver
+      // listas-sem-conversao-automatica.ts).
+      StarterKit.configure({ bulletList: false, orderedList: false }),
+      ListaDeMarcadores,
+      ListaNumerada,
       CodeMirrorBlock,
       Highlight.configure({ multicolor: true }),
       TextStyle,
       Color,
-      Underline,
       AtalhoUltimaCor,
       AtalhoDeTitulo,
       AtalhoSeparador,
@@ -141,7 +154,9 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
       setMenuOcultoManualmente(false);
     },
     onUpdate: ({ editor: editorAtual }) => {
-      onMudar?.(editorAtual.getJSON());
+      const json = editorAtual.getJSON();
+      ultimoEmitidoRef.current = json;
+      onMudar?.(json);
     },
     onBlur: () => {
       setMenuOcultoManualmente(false);
@@ -181,6 +196,10 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
   // anotação existente ainda estava carregando quando o editor montou).
   useEffect(() => {
     if (!editor || editor.isDestroyed || !conteudoInicial) return;
+    // O pai devolve o mesmo objeto que o próprio editor acabou de emitir em
+    // onUpdate — nada a sincronizar, e pular aqui evita serializar o
+    // documento inteiro (duas vezes) a cada tecla digitada.
+    if (conteudoInicial === ultimoEmitidoRef.current) return;
     const atual = JSON.stringify(editor.getJSON());
     const novo = JSON.stringify(conteudoInicial);
     if (atual !== novo) editor.commands.setContent(conteudoInicial, { emitUpdate: false });
@@ -233,7 +252,7 @@ export function RichTextEditor({ conteudoInicial, editavel = true, onMudar, onSa
       <EditorContent editor={editor} />
     </div>
   );
-}
+});
 
 // Menu flutuante compacto estilo Notion (Print 2):
 // Card de ~240px com seletor de bloco no topo e grid compacto de botões em 3 linhas

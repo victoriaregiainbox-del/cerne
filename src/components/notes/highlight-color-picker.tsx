@@ -9,6 +9,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { hexParaHsv, hexParaRgba, hexValido, hsvParaHex, normalizarHex, type HSV } from "@/lib/design/color";
 import { registrarUltimoHex } from "@/components/notes/atalho-ultima-cor";
+import { PaletasDeCores } from "@/components/notes/paletas-de-cores";
 
 type ModoDeCor = "fundo" | "texto";
 
@@ -167,7 +168,10 @@ export function HighlightColorPicker({
   };
 
   const [modo, setModo] = useState<ModoDeCor>("fundo");
-  const [hsv, setHsv] = useState<HSV>({ h: 262, s: 84, v: 97 });
+  // Começa exatamente no hex mostrado no campo (antes eram valores de
+  // matiz/saturação aproximados, e a cor real por trás divergia do "#A855F7"
+  // exibido — o que aparecia na tela não era o que seria aplicado/guardado).
+  const [hsv, setHsv] = useState<HSV>(() => hexParaHsv("#a855f7") ?? { h: 271, s: 66, v: 97 });
   const [hexDigitado, setHexDigitado] = useState("A855F7");
   const [recentes, setRecentes] = useState<string[]>([]);
   // Nome gerado por instância, nunca reaproveitado: um nome fixo (tentativa
@@ -247,7 +251,13 @@ export function HighlightColorPicker({
         </PopoverTrigger>
       </Tooltip>
 
-      <PopoverContent align="start" className="w-64 space-y-3 p-3">
+      {/* max-h/overflow: com as paletas, o popover fica alto — a variável
+          --radix-popover-content-available-height é o espaço que sobra na
+          tela, então ele rola por dentro em vez de vazar para fora dela. */}
+      <PopoverContent
+        align="start"
+        className="scrollbar-tema max-h-[var(--radix-popover-content-available-height)] w-72 space-y-3 overflow-y-auto p-3"
+      >
         <div className="flex gap-1 rounded-lg border border-border bg-bg-subtle p-1">
           <button
             type="button"
@@ -437,6 +447,8 @@ export function HighlightColorPicker({
             </div>
           </div>
         ) : null}
+
+        <PaletasDeCores modo={modo} hexAtual={hexAtualDoPicker} alfaDoFundo={ALFA_DESTAQUE} aoAplicar={escolher} />
       </PopoverContent>
     </Popover>
   );

@@ -70,8 +70,26 @@ model User {
   notifications       Notification[]
   weeklyReports       WeeklyReport[]
   vocabularyEntries   VocabularyEntry[]
+  colorPalettes       ColorPalette[]
 
   @@map("users")
+}
+
+// Paletas de cores nomeadas do editor de anotações (estilo "estilos de cor"
+// do Figma): a pessoa cria uma paleta com um nome e guarda cores dentro
+// dela, para reaplicar com um clique como cor de texto ou de fundo.
+model ColorPalette {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  colors    String[] // hex minúsculo "#rrggbb", na ordem em que foram guardadas
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("color_palettes")
 }
 
 // Cache de traduções (palavra ou trecho) — evita pagar/chamar a API de novo

@@ -8,10 +8,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/cn";
 import { hexParaHsv, hexParaRgba, hexValido, hsvParaHex, normalizarHex, type HSV } from "@/lib/design/color";
-import { registrarUltimoHex } from "@/components/notes/atalho-ultima-cor";
+import { registrarUltimoHex, type ModoDeCor } from "@/components/notes/atalho-ultima-cor";
 import { PaletasDeCores } from "@/components/notes/paletas-de-cores";
-
-type ModoDeCor = "fundo" | "texto";
 
 const ALFA_DESTAQUE = 0.35;
 const CHAVE_RECENTES = "cerne-cores-destaque-recentes";
@@ -217,7 +215,7 @@ export function HighlightColorPicker({
     } else {
       onEscolherTexto(normalizado);
     }
-    registrarUltimoHex(normalizado);
+    registrarUltimoHex(normalizado, modo);
     salvarRecente(normalizado);
     setAberto(false);
   }

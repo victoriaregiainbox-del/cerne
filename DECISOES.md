@@ -326,6 +326,11 @@ Pedido: dentro do seletor de cores do editor, poder criar paletas com nome e gua
 - **Popover mais alto → rola por dentro**: `max-h-[var(--radix-popover-content-available-height)]` + `overflow-y-auto` (o Radix expõe o espaço livre na tela), em vez de vazar para fora da janela; largura de `w-64` para `w-72` para caber as linhas de paleta.
 - **Bug antigo achado no caminho**: o seletor abria mostrando `#A855F7` no campo, mas a cor "de verdade" (caixinha, e o que seria guardado/aplicado) vinha de um matiz/saturação aproximados (`#7428F7`). O estado inicial agora sai do próprio hex mostrado.
 
+## Header fixo e cor do fundo escuro
+
+- **Header fixo ao rolar**: o menu (`SiteHeader`) ficava só no topo do documento — em páginas longas (ex.: anotação extensa), rolar até o fim escondia Trilhas/Anotações/busca/etc., exigindo voltar tudo pra trocar de tela. `sticky top-0 z-30` resolve sem exigir padding-top em nenhuma outra tela (`sticky` mantém o espaço reservado no fluxo normal, diferente de `fixed`). `z-30` escolhido de propósito abaixo de qualquer diálogo/popover/tooltip/toast do design system (todos em `z-50` ou mais) e do balão de tradução (`z-[70]`), pra nunca cobrir esses elementos.
+- **Fundo do tema escuro, de amarelado para cinza neutro/frio**: a usuária reportou o cinza escuro do app puxando pro amarelo/marrom (a base era inspirada em "stone" do Tailwind, com R > G > B em todos os tons — ex. `--bg: #16140f`). Trocado por uma escala neutra (R≈G≈B) do mesmo nível de contraste — `--bg: #191919`, `--bg-subtle: #1f1f20`, `--surface: #242425`, `--surface-hover: #2c2c2e`, `--border: #3a3a3d`, `--border-strong: #4d4d50`, `--fg: #f2f2f1`, `--fg-muted: #b3b3b2`, `--fg-subtle: #8a8a89` — pedido explícito de parecer com o fundo escuro do Claude. Cores de destaque (primary laranja, success, warning, danger, info) não mudaram, só a base neutra; tema claro e modo de impressão também não foram tocados.
+
 ## Outras decisões de execução
 
 - Commits pequenos e descritivos, em português, um por unidade de trabalho.

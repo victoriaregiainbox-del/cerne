@@ -15,7 +15,7 @@ export function SiteHeader() {
   const { status } = useSession();
 
   return (
-    <header className="border-b border-border bg-surface print:hidden">
+    <header className="sticky top-0 z-30 border-b border-border bg-surface print:hidden">
       <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
         <Link
           href={status === "authenticated" ? "/painel" : "/"}

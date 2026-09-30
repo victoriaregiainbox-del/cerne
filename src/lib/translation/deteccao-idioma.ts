@@ -4,16 +4,37 @@ import type { Idioma } from "@/lib/translation/types";
 // chamar nenhuma API: compara contra dois dicionários completos (não mais
 // listas de frequência limitadas — ver DECISOES.md para o histórico dessa
 // troca). Inglês: ~275 mil palavras (pacote "an-array-of-english-words",
-// MIT). Português: ~160 mil palavras-base (radicais do dicionário
-// hunspell "dictionary-pt-br" usado pelo LibreOffice, LGPLv3/MPL — extraído
-// sem os sufixos/flags de conjugação do hunspell). Uma palavra só é
-// identificada num idioma se aparecer no dicionário dele E não aparecer no
-// do outro (evita marcar "total", "hotel" etc., que existem nos dois).
-// Limitação conhecida e aceita por ora: como o dicionário de português é
-// só os radicais (não as conjugações completas de cada verbo), formas
-// muito conjugadas ("trabalhando", "comprou") ainda podem escapar — a
-// tradução por seleção de texto não depende dessa lista e cobre qualquer
-// palavra nesse meio tempo.
+// MIT). Uma palavra só é identificada num idioma se aparecer no dicionário
+// dele E não aparecer no do outro (evita marcar "total", "hotel" etc., que
+// existem nos dois).
+//
+// Português: ~325 mil entradas, mescla de duas fontes (bug real corrigido —
+// ver DECISOES.md "tradução: dicionário de português trocado" para o
+// diagnóstico completo). A fonte original (~160 mil radicais do hunspell
+// "dictionary-pt-br", LGPLv3/MPL) era limpa mas MUITO incompleta: só listava
+// infinitivos/singulares, então qualquer verbo conjugado ("trabalhando",
+// "comprou") ou até substantivo comum no plural ficava de fora — e pior,
+// até formas no singular básicas como "computador" e "avião" simplesmente
+// não estavam lá. Trocar pra um dicionário derivado de um corpus real
+// (pacote "an-array-of-portuguese-words", MIT, ~189 mil palavras, já inclui
+// conjugações e plurais) resolve isso, mas esse corpus por sua vez "aprendeu"
+// muitas palavras comuns do inglês por contaminação (textos bilíngues no
+// corpus de origem) — sozinho, ele faria até "hello" ou "food" pararem de
+// ser reconhecidos como inglês. A lista final usada aqui é a MESCLA das
+// duas: a fonte antiga inteira, mais qualquer palavra nova do corpus que
+// NÃO exista no dicionário de inglês — ou seja, só aproveita do corpus novo
+// o que é garantidamente português puro, sem reabrir a contaminação que a
+// fonte antiga (mais limpa) não tinha.
+//
+// Os dois dicionários vivem como JSON estático em /public/dictionaries (não
+// como módulo importado de dentro de src/) e são buscados em tempo de
+// execução, não importados — de propósito: um array desse tamanho (~325 mil
+// strings) importado como módulo TypeScript faz o `tsc` estourar a memória
+// tentando entender o tipo do arquivo inteiro (reproduzido de verdade:
+// "JavaScript heap out of memory" com `.json` E com `.js`, ver DECISOES.md).
+// Fora do grafo de módulos do TypeScript, o problema desaparece por
+// completo — o preço é só uma requisição de rede (com cache do navegador)
+// no lugar de um pedaço do bundle.
 
 // As duas listas de frequência têm uma falha de origem: palavras
 // funcionais de um idioma (artigos, pronomes, preposições, verbos
@@ -87,15 +108,31 @@ interface ConjuntosDePalavras {
 let conjuntos: ConjuntosDePalavras | null = null;
 let promessa: Promise<ConjuntosDePalavras> | null = null;
 
+// Busca um dos dicionários em /public/dictionaries. No navegador, via
+// `fetch` normal (fica em cache como qualquer outro asset estático). Fora
+// do navegador — hoje só nos testes automatizados, que rodam em Node sem
+// nenhum servidor no ar — lê o arquivo direto do disco, já que é o mesmo
+// arquivo que o Next serviria.
+async function buscarDicionario(nomeArquivo: string): Promise<string[]> {
+  if (typeof window === "undefined") {
+    const { readFile } = await import("node:fs/promises");
+    const { join } = await import("node:path");
+    const conteudo = await readFile(join(process.cwd(), "public", "dictionaries", nomeArquivo), "utf-8");
+    return JSON.parse(conteudo) as string[];
+  }
+  const resposta = await fetch(`/dictionaries/${nomeArquivo}`);
+  return (await resposta.json()) as string[];
+}
+
 function carregar(): Promise<ConjuntosDePalavras> {
   if (!promessa) {
     promessa = Promise.all([
-      import("@/lib/translation/data/palavras-frequentes-ingles.json"),
-      import("@/lib/translation/data/palavras-frequentes-portugues.json"),
+      buscarDicionario("ingles.json"),
+      buscarDicionario("portugues.json"),
     ]).then(([ingles, portugues]) => {
       const resultado: ConjuntosDePalavras = {
-        ingles: new Set(ingles.default as string[]),
-        portugues: new Set([...(portugues.default as string[]), ...PALAVRAS_PORTUGUESAS_BASICAS_GARANTIDAS]),
+        ingles: new Set(ingles),
+        portugues: new Set([...portugues, ...PALAVRAS_PORTUGUESAS_BASICAS_GARANTIDAS]),
       };
       conjuntos = resultado;
       return resultado;

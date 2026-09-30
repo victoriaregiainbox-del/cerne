@@ -48,6 +48,31 @@ describe("identificarIdiomaDaPalavra", () => {
     expect(await identificarIdiomaDaPalavra("me")).toBe(null);
     expect(await identificarIdiomaDaPalavra("as")).toBe(null);
   });
+
+  // Regressão do bug real: o dicionário de português original só tinha
+  // radicais/infinitivos (sem as conjugações) e faltavam até substantivos
+  // comuns — "computador" e "avião" não estavam lá. Corrigido trocando a
+  // fonte por uma lista bem maior derivada de um corpus real (ver comentário
+  // no topo do arquivo para os detalhes da mescla com a lista antiga).
+  it("reconhece verbos conjugados e substantivos comuns em português (bug real corrigido)", async () => {
+    expect(await identificarIdiomaDaPalavra("trabalhando")).toBe("pt");
+    expect(await identificarIdiomaDaPalavra("comprou")).toBe("pt");
+    expect(await identificarIdiomaDaPalavra("fazendo")).toBe("pt");
+    expect(await identificarIdiomaDaPalavra("computador")).toBe("pt");
+    expect(await identificarIdiomaDaPalavra("avião")).toBe("pt");
+  });
+
+  // A lista maior de português vem de um corpus real, que por sua vez
+  // "aprendeu" um bocado de palavras em inglês comuns (contaminação) — sem
+  // cuidado, isso faria palavras básicas do inglês pararem de ser
+  // reconhecidas. A mescla usada (lista antiga, mais limpa, + só as palavras
+  // novas que NÃO colidem com o dicionário de inglês) evita essa regressão.
+  it("continua reconhecendo palavras comuns do inglês, mesmo com o dicionário de português maior", async () => {
+    expect(await identificarIdiomaDaPalavra("hello")).toBe("en");
+    expect(await identificarIdiomaDaPalavra("food")).toBe("en");
+    expect(await identificarIdiomaDaPalavra("book")).toBe("en");
+    expect(await identificarIdiomaDaPalavra("happy")).toBe("en");
+  });
 });
 
 describe("detectarIdiomaDoTrecho", () => {

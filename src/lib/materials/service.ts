@@ -13,8 +13,15 @@ class ErroPermissao extends Error {
 
 export { ErroPermissao };
 
+// Um material pertence a um módulo específico OU à trilha inteira (material
+// geral do curso, sem módulo — ex.: apostila que vale para o curso todo) —
+// nunca os dois. `AlvoMaterial` modela essa escolha no nível de tipos, e
+// `garantirAlvoValido` é o único lugar que decide isso na escrita.
+export type AlvoMaterial = { moduleId: string } | { trackId: string };
+
 // ---------------------------------------------------------------------
-// Verificação de propriedade (Material -> Module -> Axis -> Track -> User)
+// Verificação de propriedade (Material -> Module -> Axis -> Track -> User,
+// ou Material -> Track -> User direto quando é um material geral)
 // ---------------------------------------------------------------------
 
 async function garantirDonaDoModulo(userId: string, moduleId: string) {
@@ -26,18 +33,27 @@ async function garantirDonaDoModulo(userId: string, moduleId: string) {
   return modulo;
 }
 
+async function garantirDonaDaTrilha(userId: string, trackId: string) {
+  const trilha = await prisma.track.findFirst({ where: { id: trackId, userId }, select: { id: true } });
+  if (!trilha) throw new ErroPermissao();
+  return trilha;
+}
+
 async function garantirDonaDoMaterial(userId: string, materialId: string) {
   const material = await prisma.material.findFirst({
-    where: { id: materialId, module: { axis: { track: { userId } } } },
+    where: { id: materialId, OR: [{ module: { axis: { track: { userId } } } }, { track: { userId } }] },
   });
   if (!material) throw new ErroPermissao();
   return material;
 }
 
-async function garantirDonaDaTrilha(userId: string, trackId: string) {
-  const trilha = await prisma.track.findFirst({ where: { id: trackId, userId }, select: { id: true } });
-  if (!trilha) throw new ErroPermissao();
-  return trilha;
+async function garantirAlvoValido(userId: string, alvo: AlvoMaterial) {
+  if ("moduleId" in alvo) {
+    await garantirDonaDoModulo(userId, alvo.moduleId);
+    return { moduleId: alvo.moduleId, trackId: null };
+  }
+  await garantirDonaDaTrilha(userId, alvo.trackId);
+  return { moduleId: null, trackId: alvo.trackId };
 }
 
 // ---------------------------------------------------------------------
@@ -49,11 +65,21 @@ export async function listarMateriaisDoModulo(userId: string, moduleId: string) 
   return prisma.material.findMany({ where: { moduleId }, orderBy: { createdAt: "desc" } });
 }
 
+// Materiais gerais do curso (sem módulo específico) — a lista que aparece no
+// topo da aba "Materiais" da trilha, antes dos materiais por módulo.
+export async function listarMateriaisGeraisDaTrilha(userId: string, trackId: string) {
+  await garantirDonaDaTrilha(userId, trackId);
+  return prisma.material.findMany({ where: { trackId }, orderBy: { createdAt: "desc" } });
+}
+
+// Todos os materiais da trilha, gerais e por módulo juntos — usado só pela
+// busca global e por quem quiser a lista completa sem se importar com a
+// origem de cada um.
 export async function listarMateriaisDaTrilha(userId: string, trackId: string) {
   await garantirDonaDaTrilha(userId, trackId);
 
   const materiais = await prisma.material.findMany({
-    where: { module: { axis: { trackId } } },
+    where: { OR: [{ module: { axis: { trackId } } }, { trackId }] },
     orderBy: { createdAt: "desc" },
     include: {
       module: {
@@ -74,12 +100,13 @@ export async function listarMateriaisDaTrilha(userId: string, trackId: string) {
 // Escrita
 // ---------------------------------------------------------------------
 
-export async function criarMaterialComLink(userId: string, moduleId: string, dados: DadosCriarMaterialComLink) {
-  await garantirDonaDoModulo(userId, moduleId);
+export async function criarMaterialComLink(userId: string, alvo: AlvoMaterial, dados: DadosCriarMaterialComLink) {
+  const { moduleId, trackId } = await garantirAlvoValido(userId, alvo);
 
   return prisma.material.create({
     data: {
       moduleId,
+      trackId,
       type: "LINK",
       url: dados.url,
       title: dados.titulo,
@@ -90,14 +117,15 @@ export async function criarMaterialComLink(userId: string, moduleId: string, dad
 
 export async function criarMaterialComArquivo(
   userId: string,
-  moduleId: string,
+  alvo: AlvoMaterial,
   dados: { tipo: Extract<TipoMaterial, "PDF" | "IMAGEM">; url: string; titulo: string; descricao?: string }
 ) {
-  await garantirDonaDoModulo(userId, moduleId);
+  const { moduleId, trackId } = await garantirAlvoValido(userId, alvo);
 
   return prisma.material.create({
     data: {
       moduleId,
+      trackId,
       type: dados.tipo,
       url: dados.url,
       title: dados.titulo,
@@ -136,4 +164,14 @@ export async function removerMaterial(userId: string, materialId: string) {
   }
 
   await prisma.material.delete({ where: { id: materialId } });
+}
+
+// Trilha do material, usada pra revalidar as rotas certas depois de uma
+// escrita — funciona tanto pro material de módulo quanto pro geral.
+export async function obterTrackIdDoMaterial(materialId: string): Promise<string | null> {
+  const material = await prisma.material.findFirst({
+    where: { id: materialId },
+    select: { trackId: true, module: { select: { axis: { select: { trackId: true } } } } },
+  });
+  return material?.trackId ?? material?.module?.axis.trackId ?? null;
 }

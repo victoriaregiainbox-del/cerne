@@ -53,7 +53,7 @@ function mimeTypePorTipo(tipo: "PDF" | "IMAGEM", contentTypeDoArquivo: string | 
 // resto da integração com o Google (a pessoa decide o que sincroniza).
 export async function enviarMaterialParaDrive(userId: string, materialId: string): Promise<string> {
   const material = await prisma.material.findFirst({
-    where: { id: materialId, module: { axis: { track: { userId } } } },
+    where: { id: materialId, OR: [{ module: { axis: { track: { userId } } } }, { track: { userId } }] },
   });
   if (!material) throw new ErroMaterialDrive("Material não encontrado.");
   if (material.type === "LINK") {

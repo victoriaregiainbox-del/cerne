@@ -47,11 +47,35 @@ export default async function MateriaisDaTrilhaPage({ params }: { params: Promis
         <h1 className="text-2xl font-semibold text-fg">Materiais de {trilha.title}</h1>
       </div>
 
+      <div className="mb-6 space-y-3 rounded-xl border border-border bg-surface p-4">
+        <div>
+          <p className="font-medium text-fg">Materiais gerais do curso</p>
+          <p className="text-sm text-fg-muted">Vale para a trilha inteira, sem estar preso a um módulo específico.</p>
+        </div>
+
+        {trilha.materials.length > 0 ? (
+          <div className="space-y-2">
+            {trilha.materials.map((material) => (
+              <MaterialItem
+                key={material.id}
+                material={material}
+                trackId={trilha.id}
+                driveDisponivel={statusGoogle.driveEnabled}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-fg-muted">Nenhum material geral cadastrado ainda.</p>
+        )}
+
+        <AddMaterialForm alvo={{ trackId: trilha.id }} />
+      </div>
+
       {modulos.length === 0 ? (
         <EmptyState
           icone={<FolderOpen />}
           titulo="Esta trilha ainda não tem módulos"
-          descricao="Adicione eixos e módulos à trilha antes de cadastrar materiais."
+          descricao="Materiais de um módulo específico aparecem aqui depois que a trilha tiver eixos e módulos — o material geral do curso acima não depende disso."
         />
       ) : (
         <div className="space-y-5">
@@ -77,7 +101,7 @@ export default async function MateriaisDaTrilhaPage({ params }: { params: Promis
                 <p className="text-sm text-fg-muted">Nenhum material cadastrado neste módulo ainda.</p>
               )}
 
-              <AddMaterialForm moduleId={modulo.id} />
+              <AddMaterialForm alvo={{ moduleId: modulo.id }} />
             </div>
           ))}
         </div>

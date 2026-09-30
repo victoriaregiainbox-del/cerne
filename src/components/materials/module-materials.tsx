@@ -56,7 +56,7 @@ export function ModuleMaterials({ moduleId, trackId, materiais, driveDisponivel 
         <p className="text-sm text-fg-muted">Nenhum material cadastrado neste módulo ainda.</p>
       )}
 
-      <AddMaterialForm moduleId={moduleId} onCriado={() => router.refresh()} />
+      <AddMaterialForm alvo={{ moduleId }} onCriado={() => router.refresh()} />
     </div>
   );
 }

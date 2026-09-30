@@ -226,6 +226,8 @@ model Track {
   goals              Goal[]
   calendarEvents     CalendarEvent[]
   studySessions      StudySession[]
+  notes              Note[]
+  materials          Material[]
 
   @@unique([userId, slug])
   @@map("tracks")
@@ -590,6 +592,13 @@ model Note {
   id          String   @id @default(cuid())
   userId      String
   topicId     String?
+  // Trilha da anotação: preenchido sempre que a pessoa cria a partir de
+  // dentro de uma trilha (aba "Anotações" do curso), com ou sem tópico
+  // vinculado. Quando há tópico, este campo é mantido igual ao trackId
+  // daquele tópico (ver notes/service.ts) — existe separado do tópico pra a
+  // anotação continuar aparecendo nas anotações da trilha mesmo se o tópico
+  // for removido depois (o vínculo com o tópico usa SetNull, não cascade).
+  trackId     String?
   title       String
   contentJson Json // documento do editor rico
   tags        String[]
@@ -599,13 +608,18 @@ model Note {
 
   user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   topic Topic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  track Track? @relation(fields: [trackId], references: [id], onDelete: SetNull)
 
   @@map("notes")
 }
 
 model Material {
   id          String       @id @default(cuid())
-  moduleId    String
+  // Um material pertence a um módulo específico (aula/capítulo) OU
+  // diretamente à trilha inteira (material geral do curso) — nunca os dois,
+  // nunca nenhum (reforçado por CHECK na migração).
+  moduleId    String?
+  trackId     String?
   type        TipoMaterial
   url         String
   title       String
@@ -614,7 +628,8 @@ model Material {
 
   createdAt DateTime @default(now())
 
-  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  module Module? @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  track  Track?  @relation(fields: [trackId], references: [id], onDelete: Cascade)
 
   @@map("materials")
 }

@@ -8,6 +8,7 @@ import { put } from "@vercel/blob";
 import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/prisma";
 import * as service from "@/lib/materials/service";
+import type { AlvoMaterial } from "@/lib/materials/service";
 import {
   TAMANHO_MAXIMO_ARQUIVO_BYTES,
   TIPOS_MIME_IMAGEM,
@@ -41,6 +42,10 @@ async function obterTrackIdDoModulo(moduleId: string): Promise<string> {
   return modulo.axis.trackId;
 }
 
+async function obterTrackIdDoAlvo(alvo: AlvoMaterial): Promise<string> {
+  return "moduleId" in alvo ? obterTrackIdDoModulo(alvo.moduleId) : alvo.trackId;
+}
+
 // Traduz o erro que o @vercel/blob lança de forma síncrona quando não há
 // token configurado (BLOB_READ_WRITE_TOKEN ausente) numa mensagem amigável
 // em português — mesmo espírito do "nunca um erro cru na tela" já aplicado
@@ -63,18 +68,18 @@ export async function listarMateriaisDaTrilhaAction(trackId: string) {
   return service.listarMateriaisDaTrilha(userId, trackId);
 }
 
-export async function criarMaterialComLinkAction(moduleId: string, input: unknown) {
+export async function criarMaterialComLinkAction(alvo: AlvoMaterial, input: unknown) {
   const userId = await exigirUsuario();
   const dados = criarMaterialComLinkSchema.parse(input);
-  const material = await service.criarMaterialComLink(userId, moduleId, dados);
-  revalidarMateriais(await obterTrackIdDoModulo(moduleId));
+  const material = await service.criarMaterialComLink(userId, alvo, dados);
+  revalidarMateriais(await obterTrackIdDoAlvo(alvo));
   return material;
 }
 
 // Recebe o arquivo como FormData (não dá pra passar um File por um argumento
 // serializado comum de Server Action) — valida tipo, tamanho e os campos de
 // texto antes de subir pro Blob.
-export async function criarMaterialComArquivoAction(moduleId: string, formData: FormData) {
+export async function criarMaterialComArquivoAction(alvo: AlvoMaterial, formData: FormData) {
   const userId = await exigirUsuario();
 
   const tipo = formData.get("tipo");
@@ -115,14 +120,14 @@ export async function criarMaterialComArquivoAction(moduleId: string, formData: 
     throw new Error(traduzirErroBlob(erro));
   }
 
-  const material = await service.criarMaterialComArquivo(userId, moduleId, {
+  const material = await service.criarMaterialComArquivo(userId, alvo, {
     tipo,
     url: resultado.url,
     titulo: camposValidados.titulo,
     descricao: camposValidados.descricao,
   });
 
-  revalidarMateriais(await obterTrackIdDoModulo(moduleId));
+  revalidarMateriais(await obterTrackIdDoAlvo(alvo));
   return material;
 }
 

@@ -46,7 +46,7 @@ export interface ResultadoMaterial {
   titulo: string;
   trackId: string;
   trackTitulo: string;
-  moduleId: string;
+  moduleId: string | null;
   snippet: TrechoDestacado;
 }
 
@@ -163,8 +163,10 @@ export async function buscarGlobal(userId: string, termoBruto: string): Promise<
 
     prisma.material.findMany({
       where: {
-        module: { axis: { track: { userId } } },
-        OR: [{ title: filtroTexto }, { description: filtroTexto }],
+        AND: [
+          { OR: [{ module: { axis: { track: { userId } } } }, { track: { userId } }] },
+          { OR: [{ title: filtroTexto }, { description: filtroTexto }] },
+        ],
       },
       select: {
         id: true,
@@ -172,6 +174,7 @@ export async function buscarGlobal(userId: string, termoBruto: string): Promise<
         description: true,
         moduleId: true,
         module: { select: { axis: { select: { track: { select: { id: true, title: true } } } } } },
+        track: { select: { id: true, title: true } },
       },
       take: LIMITE_POR_CATEGORIA,
       orderBy: { createdAt: "desc" },
@@ -226,8 +229,8 @@ export async function buscarGlobal(userId: string, termoBruto: string): Promise<
     materiais: materials.map((material) => ({
       id: material.id,
       titulo: material.title,
-      trackId: material.module.axis.track.id,
-      trackTitulo: material.module.axis.track.title,
+      trackId: material.module?.axis.track.id ?? material.track!.id,
+      trackTitulo: material.module?.axis.track.title ?? material.track!.title,
       moduleId: material.moduleId,
       snippet: trechoTituloOuDescricao(material.title, material.description, termo),
     })),

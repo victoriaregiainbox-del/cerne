@@ -9,11 +9,12 @@ import { Input, Label, ErrorText, HelperText } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
 import { criarMaterialComArquivoAction, criarMaterialComLinkAction } from "@/lib/materials/actions";
+import type { AlvoMaterial } from "@/lib/materials/service";
 
 type Modo = "link" | "arquivo";
 type TipoArquivo = "PDF" | "IMAGEM";
 
-export function AddMaterialForm({ moduleId, onCriado }: { moduleId: string; onCriado?: () => void }) {
+export function AddMaterialForm({ alvo, onCriado }: { alvo: AlvoMaterial; onCriado?: () => void }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [modo, setModo] = useState<Modo>("link");
@@ -49,7 +50,7 @@ export function AddMaterialForm({ moduleId, onCriado }: { moduleId: string; onCr
           setErro("Informe o endereço do link.");
           return;
         }
-        await criarMaterialComLinkAction(moduleId, {
+        await criarMaterialComLinkAction(alvo, {
           titulo: titulo.trim(),
           descricao: descricao.trim() || undefined,
           url: url.trim(),
@@ -64,7 +65,7 @@ export function AddMaterialForm({ moduleId, onCriado }: { moduleId: string; onCr
         formData.set("titulo", titulo.trim());
         if (descricao.trim()) formData.set("descricao", descricao.trim());
         formData.set("arquivo", arquivo);
-        await criarMaterialComArquivoAction(moduleId, formData);
+        await criarMaterialComArquivoAction(alvo, formData);
       }
 
       limparEFechar();

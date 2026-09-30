@@ -14,9 +14,10 @@ async function exigirUsuario() {
   return session.user.id;
 }
 
-function revalidarAnotacoes(noteId?: string) {
+function revalidarAnotacoes(noteId?: string, trackId?: string | null) {
   revalidatePath("/anotacoes");
   if (noteId) revalidatePath(`/anotacoes/${noteId}`);
+  if (trackId) revalidatePath(`/trilhas/${trackId}/anotacoes`);
 }
 
 export async function listarAnotacoesAction(filtros?: unknown) {
@@ -44,7 +45,7 @@ export async function criarAnotacaoAction(input: unknown) {
   const userId = await exigirUsuario();
   const dados = criarAnotacaoSchema.parse(input);
   const anotacao = await service.criarAnotacao(userId, dados);
-  revalidarAnotacoes(anotacao.id);
+  revalidarAnotacoes(anotacao.id, anotacao.trackId);
   return anotacao;
 }
 
@@ -52,12 +53,12 @@ export async function atualizarAnotacaoAction(noteId: string, input: unknown) {
   const userId = await exigirUsuario();
   const dados = atualizarAnotacaoSchema.parse(input);
   const anotacao = await service.atualizarAnotacao(userId, noteId, dados);
-  revalidarAnotacoes(noteId);
+  revalidarAnotacoes(noteId, anotacao.trackId);
   return anotacao;
 }
 
 export async function removerAnotacaoAction(noteId: string) {
   const userId = await exigirUsuario();
-  await service.removerAnotacao(userId, noteId);
-  revalidarAnotacoes();
+  const anotacao = await service.removerAnotacao(userId, noteId);
+  revalidarAnotacoes(undefined, anotacao.trackId);
 }

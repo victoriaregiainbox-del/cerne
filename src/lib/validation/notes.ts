@@ -23,6 +23,11 @@ export const criarAnotacaoSchema = z.object({
   titulo: z.string().trim().min(1, "Dê um título para a anotação.").max(200),
   conteudo: conteudoRicoSchema,
   topicId: z.string().trim().min(1).optional(),
+  // Só é usado de verdade quando topicId não vem junto — com tópico, a
+  // trilha é sempre derivada dele (ver notes/service.ts). Permite uma
+  // anotação "avulsa" (sem tópico) que ainda apareça nas anotações da
+  // trilha, criada a partir da aba "Anotações" do curso.
+  trackId: z.string().trim().min(1).optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 
@@ -30,6 +35,7 @@ export const atualizarAnotacaoSchema = z.object({
   titulo: z.string().trim().min(1, "Dê um título para a anotação.").max(200).optional(),
   conteudo: conteudoRicoSchema.optional(),
   topicId: z.string().trim().min(1).nullable().optional(),
+  trackId: z.string().trim().min(1).optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 

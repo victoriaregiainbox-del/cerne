@@ -38,6 +38,7 @@ export async function obterTrilhaCompleta(userId: string, trackId: string) {
   const trilha = await prisma.track.findFirst({
     where: { id: trackId, userId },
     include: {
+      materials: { orderBy: { createdAt: "desc" } },
       axes: {
         orderBy: { order: "asc" },
         include: {

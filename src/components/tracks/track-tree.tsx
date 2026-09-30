@@ -268,6 +268,9 @@ export function TrackTree({
           <Link href={`/trilhas/${trilha.id}/materiais`} className={buttonClasses("secundaria", "sm")}>
             <FolderOpen className="h-4 w-4" /> Materiais
           </Link>
+          <Link href={`/trilhas/${trilha.id}/anotacoes`} className={buttonClasses("secundaria", "sm")}>
+            <NotebookPen className="h-4 w-4" /> Anotações
+          </Link>
           <Button variante="secundaria" tamanho="sm" onClick={handleArquivar}>
             {trilha.status === "ATIVA" ? (
               <>

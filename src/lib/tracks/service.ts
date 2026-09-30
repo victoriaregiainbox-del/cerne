@@ -1,7 +1,7 @@
 import type { Dificuldade, NivelCognitivo, TipoExercicio } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
-import { calcularProgresso } from "@/lib/tracks/progress";
+import { calcularProgressoDosModulos } from "@/lib/tracks/progress";
 import { garantirCartaoDeTopico } from "@/lib/srs/service";
 
 class ErroPermissao extends Error {
@@ -30,9 +30,7 @@ export async function listarTrilhas(userId: string) {
 
   return trilhas.map((trilha) => ({
     ...trilha,
-    progresso: calcularProgresso(
-      trilha.axes.flatMap((eixo) => eixo.modules.flatMap((modulo) => modulo.topics))
-    ),
+    progresso: calcularProgressoDosModulos(trilha.axes.flatMap((eixo) => eixo.modules)),
   }));
 }
 
@@ -310,6 +308,18 @@ async function vincularPreRequisitos(userId: string, moduleId: string, preRequis
       skipDuplicates: true,
     });
   }
+}
+
+// "Marcar como estudado": só faz sentido (e só aparece na interface) para um
+// módulo sem nenhum tópico cadastrado — um módulo com tópicos usa o status de
+// cada um deles para o progresso, e esse manual é ignorado nesse caso (ver
+// src/lib/tracks/progress.ts).
+export async function marcarModuloComoEstudado(userId: string, moduleId: string, estudado: boolean) {
+  await garantirDonaDoModulo(userId, moduleId);
+  return prisma.module.update({
+    where: { id: moduleId },
+    data: { manualCompletedAt: estudado ? new Date() : null },
+  });
 }
 
 export async function removerModulo(userId: string, moduleId: string) {

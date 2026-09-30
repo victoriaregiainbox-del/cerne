@@ -277,6 +277,12 @@ model Module {
   exerciseTypes    TipoExercicio[]
   glossary         Json // [{ term: string, definition: string }]
 
+  // "Marcar como estudado" manual — só é considerado no cálculo de progresso
+  // quando o módulo não tem nenhum tópico cadastrado (ver src/lib/tracks/progress.ts).
+  // Existe para cursos simples, sem divisão em tópicos, onde criar a estrutura
+  // inteira só pra acompanhar 0%/100% não faz sentido.
+  manualCompletedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

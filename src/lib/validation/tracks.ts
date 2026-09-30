@@ -57,6 +57,10 @@ export const criarModuloSchema = z.object({
 
 export const atualizarModuloSchema = criarModuloSchema.partial();
 
+export const marcarModuloEstudadoSchema = z.object({
+  estudado: z.boolean(),
+});
+
 export const criarTopicoSchema = z.object({
   titulo: z.string().trim().min(2).max(140),
   descricao: z.string().trim().max(500).optional(),

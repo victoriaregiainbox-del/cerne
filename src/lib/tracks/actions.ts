@@ -17,6 +17,7 @@ import {
   criarModuloSchema,
   criarTopicoSchema,
   criarTrilhaVaziaSchema,
+  marcarModuloEstudadoSchema,
   reordenarSchema,
 } from "@/lib/validation/tracks";
 
@@ -141,6 +142,14 @@ export async function atualizarModuloAction(trackId: string, moduleId: string, i
   const userId = await exigirUsuario();
   const dados = atualizarModuloSchema.parse(input);
   const modulo = await service.atualizarModulo(userId, moduleId, dados);
+  revalidarTrilha(trackId);
+  return modulo;
+}
+
+export async function marcarModuloEstudadoAction(trackId: string, moduleId: string, input: unknown) {
+  const userId = await exigirUsuario();
+  const { estudado } = marcarModuloEstudadoSchema.parse(input);
+  const modulo = await service.marcarModuloComoEstudado(userId, moduleId, estudado);
   revalidarTrilha(trackId);
   return modulo;
 }

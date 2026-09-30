@@ -19,6 +19,8 @@ import {
   CalendarDays,
   FolderOpen,
   NotebookPen,
+  CheckCircle2,
+  Circle,
 } from "lucide-react";
 
 import { Button, buttonClasses } from "@/components/ui/button";
@@ -32,7 +34,7 @@ import { SortableList, ItemArrastavel } from "./sortable-list";
 import { TopicStatusSelect, type TopicStatus } from "./topic-status-select";
 import { corDaTrilha } from "./track-badge-color";
 import { StudyTimerDialog } from "./study-timer-dialog";
-import { calcularProgresso } from "@/lib/tracks/progress";
+import { calcularProgressoDosModulos } from "@/lib/tracks/progress";
 import type { obterTrilhaCompleta } from "@/lib/tracks/service";
 import { ModuleMaterials } from "@/components/materials/module-materials";
 import {
@@ -48,6 +50,7 @@ import {
   atualizarTopicoAction,
   removerTopicoAction,
   reordenarTopicosAction,
+  marcarModuloEstudadoAction,
   arquivarTrilhaAction,
   reativarTrilhaAction,
   excluirTrilhaAction,
@@ -212,10 +215,8 @@ export function TrackTree({
     return () => cancelAnimationFrame(quadro);
   }, [focoId]);
 
-  const todosOsTopicos = trilha.axes.flatMap((eixo) =>
-    eixo.modules.flatMap((modulo) => modulo.topics)
-  );
-  const progressoGeral = calcularProgresso(todosOsTopicos);
+  const todosOsModulos = trilha.axes.flatMap((eixo) => eixo.modules);
+  const progressoGeral = calcularProgressoDosModulos(todosOsModulos);
   const cor = corDaTrilha(trilha.color);
 
   async function handleReordenarEixos(novaOrdem: string[]) {
@@ -289,6 +290,8 @@ export function TrackTree({
         <p className="text-xs text-fg-subtle">{progressoGeral}% concluído no geral</p>
       </div>
 
+      <ComoOrganizarAjuda />
+
       <SortableList ids={trilha.axes.map((e) => e.id)} onReorder={handleReordenarEixos} className="space-y-4">
         {trilha.axes.map((eixo) => (
           <ItemArrastavel key={eixo.id} id={eixo.id}>
@@ -317,6 +320,46 @@ export function TrackTree({
           onFechar={() => setSessaoAberta(null)}
           onRegistrada={atualizar}
         />
+      ) : null}
+    </div>
+  );
+}
+
+// Explicação simplificada de eixo/módulo/tópico, pensada pra quem está
+// montando a trilha na mão (sem gerar por IA) e não sabe o que colocar em
+// cada nível — fechada por padrão pra não ocupar espaço de quem já sabe.
+function ComoOrganizarAjuda() {
+  const [aberto, setAberto] = useState(false);
+
+  return (
+    <div className="max-w-xl">
+      <button
+        type="button"
+        onClick={() => setAberto((v) => !v)}
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-fg-muted hover:text-fg hover:underline"
+      >
+        <HelpCircle className="h-3.5 w-3.5" />
+        Como organizar eixo, módulo e tópico?
+      </button>
+
+      {aberto ? (
+        <div className="mt-2 space-y-2 rounded-lg border border-border bg-bg-subtle p-3 text-xs text-fg-muted">
+          <p>
+            <strong className="text-fg">Eixo</strong> é o grande tema do curso (ex.: &quot;Introdução&quot;,
+            &quot;Fundamentos&quot;).
+          </p>
+          <p>
+            <strong className="text-fg">Módulo</strong> é uma aula ou capítulo dentro do eixo.
+          </p>
+          <p>
+            <strong className="text-fg">Tópico</strong> é opcional: um ponto específico dentro do módulo, com
+            progresso próprio (Não iniciado → Estudando → Concluído...).
+          </p>
+          <p>
+            Curso simples, sem essa divisão toda? Não precisa criar tópicos — deixe o módulo sem nenhum e use o
+            botão <strong className="text-fg">&quot;Marcar como estudado&quot;</strong> que aparece nele.
+          </p>
+        </div>
       ) : null}
     </div>
   );
@@ -379,7 +422,7 @@ function AxisSection({
   driveDisponivel: boolean;
 }) {
   const [expandido, setExpandido] = useState(true);
-  const progresso = calcularProgresso(eixo.modules.flatMap((m) => m.topics));
+  const progresso = calcularProgressoDosModulos(eixo.modules);
 
   async function handleRemover() {
     if (!window.confirm(`Remover o eixo "${eixo.title}" e tudo dentro dele?`)) return;
@@ -522,7 +565,8 @@ function ModuleCard({
     !!focoId &&
     (modulo.id === focoId || modulo.topics.some((t) => t.id === focoId || t.subtopics?.some((s) => s.id === focoId)));
   const [expandido, setExpandido] = useState(contemAlvo);
-  const progresso = calcularProgresso(modulo.topics);
+  const progresso = calcularProgressoDosModulos([modulo]);
+  const semTopicos = modulo.topics.length === 0;
 
   async function handleRemover() {
     if (!window.confirm(`Remover o módulo "${modulo.title}" e tudo dentro dele?`)) return;
@@ -532,6 +576,11 @@ function ModuleCard({
 
   async function handleReordenarTopicos(novaOrdem: string[]) {
     await reordenarTopicosAction(trilhaId, modulo.id, { ids: novaOrdem });
+    onMudou();
+  }
+
+  async function handleMarcarEstudado() {
+    await marcarModuloEstudadoAction(trilhaId, modulo.id, { estudado: !modulo.manualCompletedAt });
     onMudou();
   }
 
@@ -553,6 +602,27 @@ function ModuleCard({
           />
         </div>
         <span className="text-xs text-fg-subtle">{progresso}%</span>
+        {semTopicos ? (
+          <Tooltip conteudo="Esse módulo não tem tópicos — marque aqui quando terminar de estudá-lo. Isso só atualiza o progresso, não conta como sessão de estudo.">
+            <button
+              type="button"
+              onClick={handleMarcarEstudado}
+              aria-pressed={!!modulo.manualCompletedAt}
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+                modulo.manualCompletedAt
+                  ? "border-transparent bg-success-soft-bg text-success-soft-fg"
+                  : "border-border-strong text-fg-muted hover:text-fg"
+              }`}
+            >
+              {modulo.manualCompletedAt ? (
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              ) : (
+                <Circle className="h-3.5 w-3.5" />
+              )}
+              {modulo.manualCompletedAt ? "Estudado" : "Marcar como estudado"}
+            </button>
+          </Tooltip>
+        ) : null}
         <Button
           variante="fantasma"
           tamanho="sm"

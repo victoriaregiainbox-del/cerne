@@ -26,6 +26,7 @@ import {
   Unlink,
   ChevronRight,
   SeparatorHorizontal,
+  ListChecks,
   Type,
 } from "lucide-react";
 
@@ -34,6 +35,8 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
 import { CodeMirrorBlock } from "@/components/notes/code-block-node";
+import { QuestaoMultiplaEscolha } from "@/components/notes/questao-multipla-escolha";
+import { ColarQuestao } from "@/components/notes/colar-questao";
 import { HighlightColorPicker } from "@/components/notes/highlight-color-picker";
 import { AtalhoUltimaCor } from "@/components/notes/atalho-ultima-cor";
 import { AtalhoDeTitulo } from "@/components/notes/atalho-de-titulo";
@@ -94,6 +97,8 @@ export const RichTextEditor = memo(function RichTextEditor({
       ListaDeMarcadores,
       ListaNumerada,
       CodeMirrorBlock,
+      QuestaoMultiplaEscolha,
+      ColarQuestao,
       Highlight.configure({ multicolor: true }),
       TextStyle,
       Color,
@@ -541,6 +546,23 @@ function BarraDeFormatacaoFixa({ editor }: { editor: Editor }) {
         aoClicar={() => editor.chain().focus().setHorizontalRule().run()}
       >
         <SeparatorHorizontal className="h-4 w-4" />
+      </BotaoFormato>
+      <BotaoFormato
+        rotulo="Pergunta de múltipla escolha (ou cole uma pergunta copiada do curso)"
+        ativo={editor.isActive("questaoMultiplaEscolha")}
+        aoClicar={() =>
+          editor
+            .chain()
+            .focus()
+            .insertContent({
+              type: "questaoMultiplaEscolha",
+              attrs: { titulo: "Pergunta", pontos: "", opcoes: ["", "", "", ""], correta: null },
+              content: [{ type: "paragraph" }],
+            })
+            .run()
+        }
+      >
+        <ListChecks className="h-4 w-4" />
       </BotaoFormato>
 
       <span className="mx-0.5 h-4 w-px shrink-0 bg-border" aria-hidden="true" />

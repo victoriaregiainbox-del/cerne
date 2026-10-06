@@ -2,7 +2,7 @@ interface NoArvore {
   type?: string;
   text?: string;
   content?: NoArvore[];
-  attrs?: { code?: string };
+  attrs?: { code?: string; opcoes?: string[] };
 }
 
 // Extrai um resumo em texto puro do documento rico (Note.contentJson) pra
@@ -26,6 +26,11 @@ export function extrairTextoPreview(conteudo: unknown, tamanhoMaximo = 180): str
 
     if (Array.isArray(noTipado.content)) {
       for (const filho of noTipado.content) visitar(filho);
+    }
+
+    // Pergunta de múltipla escolha: as alternativas ficam em attrs.opcoes.
+    if (noTipado.type === "questaoMultiplaEscolha" && Array.isArray(noTipado.attrs?.opcoes)) {
+      partes.push(noTipado.attrs.opcoes.join(" · "));
     }
   }
 

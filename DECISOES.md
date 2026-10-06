@@ -396,6 +396,15 @@ Pedido, com prints de atividades do curso (cartão "Pergunta N — 1 pts", enunc
 - Também: botão novo na barra do editor ("Pergunta de múltipla escolha") para criar uma pergunta do zero com 4 alternativas; a prévia da anotação nas listas e a busca passam a incluir as alternativas.
 - **Testado ao vivo** (conta descartável, removida depois): colagem simulada de HTML no formato do Canvas (cabeçalho, enunciado, código Python com cores, 4 alternativas) e de texto puro (duas questões, uma com código "se/senão"); três perguntas em sequência; marcar gabarito, salvar e reabrir; modo leitura com resposta errada (vermelho/verde/mensagem) e "Refazer"; botão da barra; digitar numa alternativa sem perder o foco.
 
+## Caderno de "tem anotação" faltando em vários tópicos (dados criados na janela da migração)
+
+Relato: num curso em que quase todos os tópicos têm anotação, o caderno laranja com o número só aparecia em 2.
+
+- **Causa (conferida no banco, só títulos e vínculos)**: 4 anotações do dia ("Resumo - Tuplas/Dicionários/Conjuntos/Estruturas de dados") tinham `topicId` e `trackId`, mas **`moduleId` vazio** — foram criadas entre o momento em que apliquei a migração das anotações por módulo (a coluna nova já existia no banco) e o momento em que o código novo entrou no ar. Nessa janela quem gravava as anotações era o site *antigo*, que não conhecia `moduleId`. O caderno do tópico e o selo do módulo contam por `Note.moduleId`, então essas ficavam invisíveis. O código atual não tem esse furo: só `notes/service.ts` grava anotações (`criarAnotacao`/`atualizarAnotacao`), e os dois derivam o módulo e a trilha a partir do tópico no servidor.
+- **Correção**: o mesmo preenchimento da migração (`UPDATE ... FROM topics, modules, axes`) rodado de novo, agora também para registros com módulo/trilha divergentes — 4 linhas corrigidas, 0 anotações com tópico e sem módulo restantes. Nenhuma mudança de código: era dado, não lógica.
+- **Lição para migrações que adicionam campo derivado**: sempre há uma janela entre "coluna criada no banco" e "código novo no ar" em que o site antigo ainda grava sem o campo. Depois que o deploy entrar no ar, **rodar o preenchimento mais uma vez** (é idempotente) em vez de confiar só no que a migração preencheu.
+- Pendência de dado, não de código: duas anotações antigas ("Primeiros comandos em Python3", de 17/09, e uma de inglês, de 27/09) nunca tiveram tópico nem curso — não aparecem em nenhum módulo até serem vinculadas (abrir a anotação > "Tópico vinculado").
+
 ## Outras decisões de execução
 
 - Commits pequenos e descritivos, em português, um por unidade de trabalho.

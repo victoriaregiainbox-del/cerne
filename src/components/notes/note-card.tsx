@@ -9,6 +9,13 @@ type Anotacao = Awaited<ReturnType<typeof listarAnotacoes>>[number];
 
 export function NoteCard({ anotacao }: { anotacao: Anotacao }) {
   const preview = extrairTextoPreview(anotacao.contentJson);
+  // Onde a anotação mora: curso › módulo › tópico (o que existir). Anotações
+  // só de um módulo ou só de um curso também mostram o contexto.
+  const caminho = [
+    anotacao.topic?.module.axis.track.title ?? anotacao.track?.title,
+    anotacao.topic?.module.title ?? anotacao.module?.title,
+    anotacao.topic?.title,
+  ].filter(Boolean);
 
   return (
     <Link
@@ -22,11 +29,7 @@ export function NoteCard({ anotacao }: { anotacao: Anotacao }) {
 
       {preview ? <p className="line-clamp-3 text-sm text-fg-muted">{preview}</p> : null}
 
-      {anotacao.topic ? (
-        <p className="text-xs text-fg-subtle">
-          {anotacao.topic.module.axis.track.title} › {anotacao.topic.module.title} › {anotacao.topic.title}
-        </p>
-      ) : null}
+      {caminho.length > 0 ? <p className="text-xs text-fg-subtle">{caminho.join(" › ")}</p> : null}
 
       {anotacao.tags.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">

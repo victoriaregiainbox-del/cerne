@@ -37,6 +37,7 @@ import { StudyTimerDialog } from "./study-timer-dialog";
 import { calcularProgressoDosModulos } from "@/lib/tracks/progress";
 import type { obterTrilhaCompleta } from "@/lib/tracks/service";
 import { ModuleMaterials } from "@/components/materials/module-materials";
+import { ModuleNotes } from "@/components/notes/module-notes";
 import {
   criarEixoAction,
   atualizarEixoAction,
@@ -568,6 +569,7 @@ function ModuleCard({
     !!focoId &&
     (modulo.id === focoId || modulo.topics.some((t) => t.id === focoId || t.subtopics?.some((s) => s.id === focoId)));
   const [expandido, setExpandido] = useState(contemAlvo);
+  const [notasAbertas, setNotasAbertas] = useState(false);
   const progresso = calcularProgressoDosModulos([modulo]);
   const semTopicos = modulo.topics.length === 0;
 
@@ -605,6 +607,22 @@ function ModuleCard({
           />
         </div>
         <span className="text-xs text-fg-subtle">{progresso}%</span>
+        {modulo.notes.length > 0 ? (
+          <Tooltip conteudo={`${modulo.notes.length} ${modulo.notes.length === 1 ? "anotação" : "anotações"} neste módulo — clique para ver`}>
+            <button
+              type="button"
+              onClick={() => {
+                setExpandido(true);
+                setNotasAbertas(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-md bg-primary-soft-bg px-1.5 py-1 text-xs font-medium text-primary-soft-fg transition-colors hover:opacity-80"
+              aria-label={`Ver ${modulo.notes.length} ${modulo.notes.length === 1 ? "anotação" : "anotações"} do módulo ${modulo.title}`}
+            >
+              <NotebookPen className="h-3.5 w-3.5" />
+              {modulo.notes.length}
+            </button>
+          </Tooltip>
+        ) : null}
         {semTopicos ? (
           <Tooltip conteudo="Esse módulo não tem tópicos — marque aqui quando terminar de estudá-lo. Isso só atualiza o progresso, não conta como sessão de estudo.">
             <button
@@ -656,6 +674,13 @@ function ModuleCard({
             driveDisponivel={driveDisponivel}
           />
 
+          <ModuleNotes
+            moduleId={modulo.id}
+            anotacoes={modulo.notes}
+            aberto={notasAbertas}
+            onMudarAberto={setNotasAbertas}
+          />
+
           <SortableList
             ids={modulo.topics.map((t) => t.id)}
             onReorder={handleReordenarTopicos}
@@ -668,6 +693,7 @@ function ModuleCard({
                     trilhaId={trilhaId}
                     moduleId={modulo.id}
                     topico={topico}
+                    quantidadeAnotacoes={modulo.notes.filter((nota) => nota.topicId === topico.id).length}
                     alcaDeArrasto={alcaTopico}
                     onMudou={onMudou}
                     onAbrirSessao={onAbrirSessao}
@@ -803,6 +829,7 @@ function TopicRow({
   trilhaId,
   moduleId,
   topico,
+  quantidadeAnotacoes,
   alcaDeArrasto,
   onMudou,
   onAbrirSessao,
@@ -810,6 +837,7 @@ function TopicRow({
   trilhaId: string;
   moduleId: string;
   topico: TopicoT;
+  quantidadeAnotacoes: number;
   alcaDeArrasto: ReactNode;
   onMudou: () => void;
   onAbrirSessao: (dados: { moduleId: string; topicId?: string; titulo: string }) => void;
@@ -850,13 +878,22 @@ function TopicRow({
         >
           <PlayCircle className="h-4 w-4" />
         </button>
-        <Tooltip conteudo="Nova anotação sobre este tópico">
+        <Tooltip
+          conteudo={
+            quantidadeAnotacoes > 0
+              ? `${quantidadeAnotacoes} ${quantidadeAnotacoes === 1 ? "anotação" : "anotações"} sobre este tópico — clique para criar outra`
+              : "Nova anotação sobre este tópico"
+          }
+        >
           <Link
             href={`/anotacoes/nova?topicId=${topico.id}`}
-            className="rounded p-1 text-fg-subtle hover:bg-bg-subtle hover:text-fg"
+            className={`inline-flex items-center gap-0.5 rounded p-1 hover:bg-bg-subtle ${
+              quantidadeAnotacoes > 0 ? "text-primary" : "text-fg-subtle hover:text-fg"
+            }`}
             aria-label={`Nova anotação sobre ${topico.title}`}
           >
             <NotebookPen className="h-4 w-4" />
+            {quantidadeAnotacoes > 0 ? <span className="text-xs font-medium">{quantidadeAnotacoes}</span> : null}
           </Link>
         </Tooltip>
         <TopicStatusSelect value={topico.status as TopicStatus} onChange={handleStatus} />

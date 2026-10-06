@@ -1,6 +1,4 @@
-import Link from "next/link";
 import { redirect, notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 
 import { auth } from "@/lib/auth/auth";
 import { ErroPermissao, listarTrilhasParaVinculo, obterAnotacao } from "@/lib/notes/service";
@@ -29,14 +27,6 @@ export default async function AnotacaoPage({ params }: { params: Promise<{ id: s
 
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
-      {anotacao.track ? (
-        <Link
-          href={`/trilhas/${anotacao.track.id}/anotacoes`}
-          className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-fg-muted hover:text-fg"
-        >
-          <ArrowLeft className="h-4 w-4" /> Voltar para as anotações de {anotacao.track.title}
-        </Link>
-      ) : null}
       <NoteEditor anotacaoInicial={anotacao} trilhas={trilhas} />
     </main>
   );

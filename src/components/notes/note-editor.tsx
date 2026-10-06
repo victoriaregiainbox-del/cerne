@@ -8,6 +8,7 @@ import type { JSONContent } from "@tiptap/react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, HelperText } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { NoteBreadcrumb, type MigalhaDeNavegacao } from "@/components/notes/note-breadcrumb";
 import { RichTextEditor, CONTEUDO_ANOTACAO_VAZIA } from "@/components/notes/rich-text-editor";
 import { SELECT_VAZIO, Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { atualizarAnotacaoAction, criarAnotacaoAction, removerAnotacaoAction } from "@/lib/notes/actions";
@@ -21,6 +22,7 @@ interface NoteEditorProps {
   trilhas: Trilha[];
   topicIdInicial?: string;
   trackIdInicial?: string;
+  moduleIdInicial?: string;
 }
 
 type StatusSalvamento = "ocioso" | "salvando" | "salvo" | "erro";
@@ -31,6 +33,7 @@ interface RascunhoAnotacao {
   tagsTexto: string;
   topicId: string;
   trackId: string;
+  moduleId: string;
 }
 
 // Tempo de espera depois da última tecla antes de salvar — rápido o
@@ -72,7 +75,13 @@ function paraJsonPuro(conteudo: JSONContent): JSONContent {
 // requisição por tecla. Uma nota nova só é criada de verdade quando ganha um
 // título (mesma regra que já existia na validação manual); a partir daí,
 // toda mudança futura vira atualização na mesma anotação.
-export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdInicial }: NoteEditorProps) {
+// Trilha à qual um módulo pertence, procurando nas trilhas já carregadas.
+function trilhaDoModulo(trilhas: Trilha[], moduleId: string | undefined) {
+  if (!moduleId) return undefined;
+  return trilhas.find((trilha) => trilha.axes.some((eixo) => eixo.modules.some((modulo) => modulo.id === moduleId)));
+}
+
+export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdInicial, moduleIdInicial }: NoteEditorProps) {
   const router = useRouter();
   const ehNova = !anotacaoInicial;
   const [editando, setEditando] = useState(ehNova);
@@ -87,7 +96,10 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
   // aoTrocarTopico), mas também pode vir sozinha (anotação avulsa criada a
   // partir da aba "Anotações" de uma trilha específica) — nesse caso fica
   // guardada aqui mesmo sem nenhum tópico selecionado.
-  const [trackId, setTrackId] = useState<string>(anotacaoInicial?.trackId ?? trackIdInicial ?? "");
+  const [trackId, setTrackId] = useState<string>(
+    anotacaoInicial?.trackId ?? trackIdInicial ?? trilhaDoModulo(trilhas, moduleIdInicial)?.id ?? ""
+  );
+  const [moduleId, setModuleId] = useState<string>(anotacaoInicial?.moduleId ?? moduleIdInicial ?? "");
 
   const [anotacaoId, setAnotacaoId] = useState<string | null>(anotacaoInicial?.id ?? null);
   const [status, setStatus] = useState<StatusSalvamento>("ocioso");
@@ -106,7 +118,7 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
   const temAlteracoesPendentesRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const ignorarProximaMudancaRef = useRef(true);
-  const rascunhoAtualRef = useRef<RascunhoAnotacao>({ titulo, conteudo, tagsTexto, topicId, trackId });
+  const rascunhoAtualRef = useRef<RascunhoAnotacao>({ titulo, conteudo, tagsTexto, topicId, trackId, moduleId });
   // Último rascunho realmente confirmado pelo servidor — usado só pra evitar
   // sair da edição mostrando um título em branco que nunca chegou a ser
   // salvo (ver concluirEdicao).
@@ -118,12 +130,13 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
           tagsTexto: (anotacaoInicial.tags ?? []).join(", "),
           topicId: anotacaoInicial.topicId ?? "",
           trackId: anotacaoInicial.trackId ?? "",
+          moduleId: anotacaoInicial.moduleId ?? "",
         }
       : null
   );
 
   useEffect(() => {
-    rascunhoAtualRef.current = { titulo, conteudo, tagsTexto, topicId, trackId };
+    rascunhoAtualRef.current = { titulo, conteudo, tagsTexto, topicId, trackId, moduleId };
   });
 
   const topicosDisponiveis = useMemo(
@@ -142,31 +155,61 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
     [trilhas]
   );
 
-  // Ao escolher um tópico, a trilha passa a seguir esse tópico
+  // Ao escolher um tópico, módulo e trilha passam a seguir esse tópico
   // automaticamente (mesma regra do servidor) — a pessoa nunca precisa
-  // escolher os dois separadamente. Ao voltar para "nenhum", a trilha atual
-  // é mantida (não zera) pra continuar aparecendo nas anotações dessa trilha.
+  // escolher os três separadamente. Ao voltar para "nenhum", o módulo e a
+  // trilha atuais são mantidos (não zeram) pra anotação continuar aparecendo
+  // naquele módulo e naquela trilha.
   function aoTrocarTopico(novoTopicId: string) {
     setTopicId(novoTopicId);
     if (!novoTopicId) return;
-    const trilhaDoTopico = trilhas.find((trilha) =>
-      trilha.axes.some((eixo) => eixo.modules.some((modulo) => modulo.topics.some((topico) => topico.id === novoTopicId)))
-    );
-    if (trilhaDoTopico) setTrackId(trilhaDoTopico.id);
+    for (const trilha of trilhas) {
+      for (const eixo of trilha.axes) {
+        for (const modulo of eixo.modules) {
+          if (modulo.topics.some((topico) => topico.id === novoTopicId)) {
+            setTrackId(trilha.id);
+            setModuleId(modulo.id);
+            return;
+          }
+        }
+      }
+    }
   }
 
   const trilhaAtual = useMemo(() => trilhas.find((trilha) => trilha.id === trackId), [trilhas, trackId]);
 
-  const rotuloTopicoAtual = useMemo(() => {
-    if (!topicId) return null;
-    for (const { topicos } of topicosDisponiveis) {
-      const encontrado = topicos.find((topico) => topico.id === topicId);
-      if (encontrado) return encontrado.rotulo;
+  // Onde a anotação mora no curso, para a trilha de navegação do topo
+  // (Trilha › Módulo › Tópico). Procura nas trilhas carregadas e, se a trilha
+  // não estiver lá (ex.: arquivada), cai nos dados que vieram com a anotação.
+  const migalhas = useMemo<MigalhaDeNavegacao[]>(() => {
+    const idDaTrilha = trilhaAtual?.id ?? anotacaoInicial?.track?.id ?? (trackId || undefined);
+    const tituloDaTrilha = trilhaAtual?.title ?? anotacaoInicial?.track?.title;
+    if (!idDaTrilha || !tituloDaTrilha) return [{ rotulo: "Anotações", href: "/anotacoes" }];
+
+    const resultado: MigalhaDeNavegacao[] = [{ rotulo: tituloDaTrilha, href: `/trilhas/${idDaTrilha}` }];
+
+    const modulo = trilhaAtual?.axes.flatMap((eixo) => eixo.modules).find((m) => m.id === moduleId);
+    const tituloDoModulo = modulo?.title ?? (anotacaoInicial?.module?.id === moduleId ? anotacaoInicial?.module?.title : undefined);
+    if (moduleId && tituloDoModulo) {
+      resultado.push({ rotulo: tituloDoModulo, href: `/trilhas/${idDaTrilha}?foco=${moduleId}` });
     }
-    return anotacaoInicial?.topic && anotacaoInicial.topicId === topicId
-      ? `${anotacaoInicial.topic.module.title} › ${anotacaoInicial.topic.title}`
-      : null;
-  }, [topicId, topicosDisponiveis, anotacaoInicial]);
+
+    const topico = modulo?.topics.find((t) => t.id === topicId);
+    const tituloDoTopico = topico?.title ?? (anotacaoInicial?.topic?.id === topicId ? anotacaoInicial?.topic?.title : undefined);
+    if (topicId && tituloDoTopico) {
+      resultado.push({ rotulo: tituloDoTopico, href: `/trilhas/${idDaTrilha}?foco=${topicId}` });
+    }
+
+    return resultado;
+  }, [trilhaAtual, anotacaoInicial, trackId, moduleId, topicId]);
+
+  // Para onde voltar depois de excluir/abandonar: o módulo de origem (se
+  // houver), senão as anotações da trilha, senão a lista geral.
+  function destinoDeSaida() {
+    if (trackId && moduleId) return `/trilhas/${trackId}?foco=${moduleId}`;
+    if (trackId) return `/trilhas/${trackId}/anotacoes`;
+    return "/anotacoes";
+  }
 
   // Loop em vez de recursão (chamar a própria função por dentro do finally):
   // o React Compiler não consegue preservar a memoização de um useCallback
@@ -201,6 +244,7 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
               conteudo: conteudoPuro,
               topicId: rascunho.topicId || undefined,
               trackId: rascunho.trackId || undefined,
+              moduleId: rascunho.moduleId || undefined,
               tags,
             });
             anotacaoIdRef.current = criada.id;
@@ -221,6 +265,7 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
               conteudo: conteudoPuro,
               topicId: rascunho.topicId || null,
               trackId: rascunho.trackId || undefined,
+              moduleId: rascunho.moduleId || undefined,
               tags,
             });
           }
@@ -266,14 +311,14 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
     setStatus((atual) => (atual === "erro" ? atual : "ocioso"));
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      executarSalvamento({ titulo, conteudo, tagsTexto, topicId, trackId });
+      executarSalvamento({ titulo, conteudo, tagsTexto, topicId, trackId, moduleId });
     }, ATRASO_AUTOSAVE_MS);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- executarSalvamento é estável (useCallback sem dependências)
-  }, [titulo, conteudo, tagsTexto, topicId, trackId, editando]);
+  }, [titulo, conteudo, tagsTexto, topicId, trackId, moduleId, editando]);
 
   // Avisa antes de fechar a aba/janela se ainda houver algo não confirmado
   // pelo servidor (debounce ainda não disparou, ou a requisição está em
@@ -315,6 +360,7 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
       setTagsTexto(ultimoSalvoRef.current.tagsTexto);
       setTopicId(ultimoSalvoRef.current.topicId);
       setTrackId(ultimoSalvoRef.current.trackId);
+      setModuleId(ultimoSalvoRef.current.moduleId);
       setEditando(false);
       return;
     }
@@ -324,7 +370,7 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
       if (anotacaoIdRef.current) {
         router.push(`/anotacoes/${anotacaoIdRef.current}`);
       } else {
-        router.push(trackIdInicial ? `/trilhas/${trackIdInicial}/anotacoes` : "/anotacoes");
+        router.push(destinoDeSaida());
       }
       return;
     }
@@ -336,21 +382,17 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
     if (!id) return;
     if (!window.confirm(`Excluir a anotação "${titulo}" para sempre? Isso não pode ser desfeito.`)) return;
     await removerAnotacaoAction(id);
-    router.push("/anotacoes");
+    router.push(destinoDeSaida());
   }
 
   if (!editando && anotacaoId) {
     const tags = extrairTags(tagsTexto);
     return (
       <div className="space-y-4">
+        <NoteBreadcrumb migalhas={migalhas} />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold text-fg">{titulo}</h1>
-            {rotuloTopicoAtual ? (
-              <p className="mt-1 text-sm text-fg-muted">{rotuloTopicoAtual}</p>
-            ) : trilhaAtual ? (
-              <p className="mt-1 text-sm text-fg-muted">{trilhaAtual.title}</p>
-            ) : null}
           </div>
           <div className="flex shrink-0 gap-2">
             <Button variante="secundaria" tamanho="sm" onClick={iniciarEdicao}>
@@ -386,6 +428,7 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
 
   return (
     <div className="space-y-4">
+      <NoteBreadcrumb migalhas={migalhas} />
       {/* Altura reservada: o indicador aparece/some/troca de texto a cada
           salvamento, e sem isso a página inteira "pulava" para cima e para
           baixo enquanto a pessoa digitava. */}
@@ -433,9 +476,11 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
             </SelectContent>
           </Select>
           <HelperText>
-            {!topicId && trilhaAtual
-              ? `Vai aparecer nas anotações de "${trilhaAtual.title}", mesmo sem tópico.`
-              : "Vincular a um tópico ajuda a encontrar a anotação a partir da trilha."}
+            {!topicId && moduleId && migalhas.length > 1
+              ? `Vai aparecer nas anotações do módulo "${migalhas[1].rotulo}", mesmo sem tópico.`
+              : !topicId && trilhaAtual
+                ? `Vai aparecer nas anotações de "${trilhaAtual.title}", mesmo sem tópico.`
+                : "Vincular a um tópico ajuda a encontrar a anotação a partir da trilha."}
           </HelperText>
         </div>
 

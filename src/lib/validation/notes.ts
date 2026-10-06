@@ -28,6 +28,8 @@ export const criarAnotacaoSchema = z.object({
   // anotação "avulsa" (sem tópico) que ainda apareça nas anotações da
   // trilha, criada a partir da aba "Anotações" do curso.
   trackId: z.string().trim().min(1).optional(),
+  // Só vale quando topicId não vem junto (com tópico, o módulo é derivado dele).
+  moduleId: z.string().trim().min(1).optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 
@@ -36,6 +38,7 @@ export const atualizarAnotacaoSchema = z.object({
   conteudo: conteudoRicoSchema.optional(),
   topicId: z.string().trim().min(1).nullable().optional(),
   trackId: z.string().trim().min(1).optional(),
+  moduleId: z.string().trim().min(1).optional(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
 });
 

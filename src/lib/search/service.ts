@@ -156,6 +156,7 @@ export async function buscarGlobal(userId: string, termoBruto: string): Promise<
         topic: {
           select: { module: { select: { axis: { select: { track: { select: { id: true, title: true } } } } } } },
         },
+        track: { select: { id: true, title: true } },
       },
       take: LIMITE_POR_CATEGORIA,
       orderBy: { updatedAt: "desc" },
@@ -220,8 +221,8 @@ export async function buscarGlobal(userId: string, termoBruto: string): Promise<
     anotacoes: notes.map((note) => ({
       id: note.id,
       titulo: note.title,
-      trackId: note.topic?.module.axis.track.id ?? null,
-      trackTitulo: note.topic?.module.axis.track.title ?? null,
+      trackId: note.track?.id ?? note.topic?.module.axis.track.id ?? null,
+      trackTitulo: note.track?.title ?? note.topic?.module.axis.track.title ?? null,
       topicId: note.topicId,
       snippet: criarTrecho(note.title, termo),
     })),

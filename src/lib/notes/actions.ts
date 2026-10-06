@@ -17,7 +17,10 @@ async function exigirUsuario() {
 function revalidarAnotacoes(noteId?: string, trackId?: string | null) {
   revalidatePath("/anotacoes");
   if (noteId) revalidatePath(`/anotacoes/${noteId}`);
-  if (trackId) revalidatePath(`/trilhas/${trackId}/anotacoes`);
+  if (trackId) {
+    revalidatePath(`/trilhas/${trackId}`);
+    revalidatePath(`/trilhas/${trackId}/anotacoes`);
+  }
 }
 
 export async function listarAnotacoesAction(filtros?: unknown) {

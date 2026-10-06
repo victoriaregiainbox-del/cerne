@@ -292,6 +292,7 @@ model Module {
   objectives LearningObjective[]
   topics     Topic[]
   materials  Material[]
+  notes      Note[]
   questions  Question[]
   decks      Deck[]
 
@@ -599,6 +600,10 @@ model Note {
   // anotação continuar aparecendo nas anotações da trilha mesmo se o tópico
   // for removido depois (o vínculo com o tópico usa SetNull, não cascade).
   trackId     String?
+  // Módulo (aula) da anotação: segue o mesmo princípio do trackId — derivado
+  // do tópico quando há um, ou informado direto quando a anotação é criada de
+  // dentro de um módulo sem tópico específico (ex.: módulo sem tópicos).
+  moduleId    String?
   title       String
   contentJson Json // documento do editor rico
   tags        String[]
@@ -609,6 +614,7 @@ model Note {
   user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   topic Topic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
   track Track? @relation(fields: [trackId], references: [id], onDelete: SetNull)
+  module Module? @relation(fields: [moduleId], references: [id], onDelete: SetNull)
 
   @@map("notes")
 }

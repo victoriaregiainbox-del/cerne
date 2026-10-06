@@ -53,6 +53,10 @@ export async function obterTrilhaCompleta(userId: string, trackId: string) {
               },
               prerequisitesOf: { include: { prerequisite: { select: { id: true, title: true } } } },
               materials: { orderBy: { createdAt: "desc" } },
+              notes: {
+                orderBy: { updatedAt: "desc" },
+                select: { id: true, title: true, updatedAt: true, topicId: true, topic: { select: { title: true } } },
+              },
             },
           },
         },

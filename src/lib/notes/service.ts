@@ -26,13 +26,40 @@ async function garantirDonaDaAnotacao(userId: string, noteId: string) {
 // da própria pessoa — mesmo padrão de checagem usado em tracks/service.ts.
 // Devolve também o id da trilha: toda anotação com tópico tem a trilha
 // derivada dele, nunca escolhida à parte (ver criarAnotacao/atualizarAnotacao).
-async function garantirTopicoDaPessoa(userId: string, topicId: string): Promise<string> {
+async function garantirTopicoDaPessoa(userId: string, topicId: string) {
   const topico = await prisma.topic.findFirst({
     where: { id: topicId, module: { axis: { track: { userId } } } },
-    select: { module: { select: { axis: { select: { trackId: true } } } } },
+    select: { moduleId: true, module: { select: { axis: { select: { trackId: true } } } } },
   });
   if (!topico) throw new ErroPermissao("Esse tópico não pertence a você.");
-  return topico.module.axis.trackId;
+  return { moduleId: topico.moduleId, trackId: topico.module.axis.trackId };
+}
+
+async function garantirModuloDaPessoa(userId: string, moduleId: string) {
+  const modulo = await prisma.module.findFirst({
+    where: { id: moduleId, axis: { track: { userId } } },
+    select: { axis: { select: { trackId: true } } },
+  });
+  if (!modulo) throw new ErroPermissao("Esse módulo não pertence a você.");
+  return { moduleId, trackId: modulo.axis.trackId };
+}
+
+// Descobre a que trilha/módulo uma anotação pertence, nesta ordem de força:
+// o tópico manda (módulo e trilha saem dele); sem tópico, o módulo manda (a
+// trilha sai dele); sem módulo, vale a trilha informada. Nada informado = nada
+// a mudar (undefined), de propósito: ao limpar o tópico, o módulo/trilha que
+// a anotação já tinha continuam valendo.
+async function resolverPertencimento(
+  userId: string,
+  dados: { topicId?: string | null; moduleId?: string; trackId?: string }
+): Promise<{ moduleId?: string; trackId?: string }> {
+  if (dados.topicId) return garantirTopicoDaPessoa(userId, dados.topicId);
+  if (dados.moduleId) return garantirModuloDaPessoa(userId, dados.moduleId);
+  if (dados.trackId) {
+    await garantirTrilhaDaPessoa(userId, dados.trackId);
+    return { trackId: dados.trackId };
+  }
+  return {};
 }
 
 async function garantirTrilhaDaPessoa(userId: string, trackId: string) {
@@ -73,6 +100,7 @@ export async function listarAnotacoes(userId: string, filtros?: FiltrosAnotacoes
         },
       },
       track: { select: { id: true, title: true, color: true } },
+      module: { select: { id: true, title: true } },
     },
   });
 }
@@ -89,6 +117,7 @@ export async function obterAnotacao(userId: string, noteId: string) {
         },
       },
       track: { select: { id: true, title: true, color: true } },
+      module: { select: { id: true, title: true } },
     },
   });
   if (!anotacao) throw new ErroPermissao("Anotação não encontrada.");
@@ -144,14 +173,7 @@ export async function listarTagsUsadas(userId: string): Promise<string[]> {
 // ---------------------------------------------------------------------
 
 export async function criarAnotacao(userId: string, dados: DadosCriarAnotacao) {
-  let trackId: string | undefined;
-
-  if (dados.topicId) {
-    trackId = await garantirTopicoDaPessoa(userId, dados.topicId);
-  } else if (dados.trackId) {
-    await garantirTrilhaDaPessoa(userId, dados.trackId);
-    trackId = dados.trackId;
-  }
+  const { moduleId, trackId } = await resolverPertencimento(userId, dados);
 
   return prisma.note.create({
     data: {
@@ -159,6 +181,7 @@ export async function criarAnotacao(userId: string, dados: DadosCriarAnotacao) {
       title: dados.titulo,
       contentJson: dados.conteudo as Prisma.InputJsonValue,
       topicId: dados.topicId,
+      moduleId,
       trackId,
       tags: dados.tags ?? [],
     },
@@ -168,18 +191,11 @@ export async function criarAnotacao(userId: string, dados: DadosCriarAnotacao) {
 export async function atualizarAnotacao(userId: string, noteId: string, dados: DadosAtualizarAnotacao) {
   await garantirDonaDaAnotacao(userId, noteId);
 
-  // A trilha segue o tópico sempre que um tópico é escolhido — mesmo que a
-  // pessoa tenha mandado um trackId diferente, o tópico manda. Ao limpar o
-  // tópico (topicId: null) sem escolher uma trilha nova, o trackId anterior
-  // é mantido de propósito: a anotação continua aparecendo nas anotações
-  // daquela trilha mesmo virando "avulsa" (sem tópico específico).
-  let trackId: string | undefined;
-  if (dados.topicId) {
-    trackId = await garantirTopicoDaPessoa(userId, dados.topicId);
-  } else if (dados.trackId) {
-    await garantirTrilhaDaPessoa(userId, dados.trackId);
-    trackId = dados.trackId;
-  }
+  // Tópico escolhido manda no módulo e na trilha; ao limpar o tópico
+  // (topicId: null) sem escolher outro lugar, o módulo/trilha anteriores são
+  // mantidos de propósito — a anotação continua aparecendo no módulo e na
+  // trilha de onde veio, só deixa de apontar para um tópico específico.
+  const { moduleId, trackId } = await resolverPertencimento(userId, dados);
 
   return prisma.note.update({
     where: { id: noteId },
@@ -187,6 +203,7 @@ export async function atualizarAnotacao(userId: string, noteId: string, dados: D
       title: dados.titulo,
       contentJson: dados.conteudo as Prisma.InputJsonValue | undefined,
       topicId: dados.topicId === undefined ? undefined : dados.topicId,
+      moduleId,
       trackId,
       tags: dados.tags,
     },

@@ -35,11 +35,11 @@ export default async function QuestoesDaTrilhaPage({ params }: { params: Promise
   const cor = corDaTrilha(trilha.color);
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-3xl flex-1 space-y-6 px-4 py-6 sm:py-10 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className={`h-3 w-3 shrink-0 rounded-full ${cor.bg}`} aria-hidden="true" />
-          <h1 className="text-2xl font-semibold text-fg">Questões — {trilha.title}</h1>
+          <h1 className="break-words text-2xl font-semibold text-fg">Questões — {trilha.title}</h1>
         </div>
         <Link href={`/trilhas/${id}/simulados`} className={buttonClasses("secundaria", "sm")}>
           Simulados

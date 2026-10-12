@@ -750,7 +750,7 @@ function BotaoFormato({
         tamanho="sm"
         onMouseDown={(e) => e.preventDefault()}
         onClick={aoClicar}
-        className={cn("h-8 w-8 p-0", ativo ? "bg-primary-soft-bg text-primary-soft-fg" : "", className)}
+        className={cn("h-9 w-9 p-0 sm:h-8 sm:w-8", ativo ? "bg-primary-soft-bg text-primary-soft-fg" : "", className)}
         aria-label={rotulo}
         aria-pressed={ativo}
       >

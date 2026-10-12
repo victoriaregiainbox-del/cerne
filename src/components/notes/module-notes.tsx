@@ -27,7 +27,7 @@ export function ModuleNotes({ moduleId, anotacoes, aberto, onMudarAberto }: Modu
       <button
         type="button"
         onClick={() => onMudarAberto(true)}
-        className="inline-flex items-center gap-1.5 text-xs font-medium text-fg-muted hover:text-fg hover:underline"
+        className="flex w-fit items-center gap-1.5 py-1 text-xs font-medium text-fg-muted hover:text-fg hover:underline"
       >
         <NotebookPen className="h-3.5 w-3.5" />
         {anotacoes.length > 0 ? `Ver anotações (${anotacoes.length})` : "Adicionar anotações"}

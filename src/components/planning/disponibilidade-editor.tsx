@@ -53,7 +53,7 @@ export function DisponibilidadeEditor({
           onChange={(event) =>
             onChangeHorasSemanais(event.target.value === "" ? "" : Number(event.target.value))
           }
-          className="max-w-[220px]"
+          className="sm:max-w-[220px]"
         />
       </div>
 
@@ -70,7 +70,7 @@ export function DisponibilidadeEditor({
                 value={String(faixa.weekday)}
                 onValueChange={(valor) => atualizarFaixa(indice, { weekday: Number(valor) })}
               >
-                <SelectTrigger className="w-auto" aria-label="Dia da semana">
+                <SelectTrigger className="w-full sm:w-auto" aria-label="Dia da semana">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -87,7 +87,7 @@ export function DisponibilidadeEditor({
                 value={formatarHorario(faixa.startMinute)}
                 onChange={(event) => atualizarFaixa(indice, { startMinute: minutosParaHorario(event.target.value) })}
                 aria-label="Horário de início"
-                className="rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-fg outline-none focus:border-primary"
+                className="min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-fg outline-none focus:border-primary sm:flex-none"
               />
               <span className="text-sm text-fg-subtle">até</span>
               <input
@@ -95,7 +95,7 @@ export function DisponibilidadeEditor({
                 value={formatarHorario(faixa.endMinute)}
                 onChange={(event) => atualizarFaixa(indice, { endMinute: minutosParaHorario(event.target.value) })}
                 aria-label="Horário de fim"
-                className="rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-fg outline-none focus:border-primary"
+                className="min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-2 py-1.5 text-sm text-fg outline-none focus:border-primary sm:flex-none"
               />
 
               <button

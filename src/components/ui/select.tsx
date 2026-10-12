@@ -64,8 +64,9 @@ export function SelectContent({ children, className }: { children: ReactNode; cl
       <SelectPrimitive.Content
         position="popper"
         sideOffset={6}
+        collisionPadding={8}
         className={cn(
-          "z-50 min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-border bg-surface shadow-md",
+          "z-50 min-w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-border bg-surface shadow-md",
           className
         )}
       >

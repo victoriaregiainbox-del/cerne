@@ -92,7 +92,7 @@ export function StyleGuideClient() {
   const [caixaMarcada, setCaixaMarcada] = useState(false);
 
   return (
-    <main className="mx-auto max-w-4xl space-y-10 px-4 py-12 sm:px-6">
+    <main className="mx-auto max-w-4xl space-y-10 px-4 py-6 sm:py-12 sm:px-6">
       <header className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <CerneLogo className="h-8 w-8 text-primary" />

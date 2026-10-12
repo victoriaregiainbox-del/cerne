@@ -26,7 +26,7 @@ export function ModuleMaterials({ moduleId, trackId, materiais, driveDisponivel 
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="text-xs font-medium text-fg-muted hover:text-fg hover:underline"
+        className="block py-1 text-xs font-medium text-fg-muted hover:text-fg hover:underline"
       >
         {materiais.length > 0 ? `Ver materiais (${materiais.length})` : "Adicionar materiais"}
       </button>

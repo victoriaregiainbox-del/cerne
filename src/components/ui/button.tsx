@@ -34,7 +34,7 @@ export function buttonClasses(
   className?: string
 ) {
   return cn(
-    "inline-flex items-center justify-center rounded-lg font-medium transition-colors duration-[var(--animate-duration-fast)] disabled:opacity-60 disabled:cursor-not-allowed",
+    "inline-flex items-center justify-center whitespace-nowrap rounded-lg font-medium transition-colors duration-[var(--animate-duration-fast)] disabled:opacity-60 disabled:cursor-not-allowed",
     VARIANTES[variante],
     TAMANHOS[tamanho],
     className

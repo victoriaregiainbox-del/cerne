@@ -405,6 +405,21 @@ Relato: num curso em que quase todos os tópicos têm anotação, o caderno lara
 - **Lição para migrações que adicionam campo derivado**: sempre há uma janela entre "coluna criada no banco" e "código novo no ar" em que o site antigo ainda grava sem o campo. Depois que o deploy entrar no ar, **rodar o preenchimento mais uma vez** (é idempotente) em vez de confiar só no que a migração preencheu.
 - Pendência de dado, não de código: duas anotações antigas ("Primeiros comandos em Python3", de 17/09, e uma de inglês, de 27/09) nunca tiveram tópico nem curso — não aparecem em nenhum módulo até serem vinculadas (abrir a anotação > "Tópico vinculado").
 
+## Portal no celular (outubro/2026)
+
+- **Problema medido, não suposto**: num celular de 375px a página inteira ficava com 918px de largura — o cabeçalho tinha 7 links, o seletor de tema e 4 ícones numa linha só. Foi o único estouro de largura encontrado nas ~25 telas varridas (script que lista qualquer elemento fora da tela, descontando os que têm rolagem própria); o resto era aperto, não vazamento.
+- **Cabeçalho**: a partir de `lg` (1024px) fica como antes. Abaixo disso, os links, as configurações, o tema e o "Sair" vão para um menu ☰ que abre sob o cabeçalho (fecha ao navegar, com Esc ou tocando fora); busca, tradutor e sino ficam sempre à vista, com área de toque de 40px.
+- **Janelas (Dialog)**: margem de 1rem nas laterais, altura máxima `100dvh - 2rem` e miolo que rola por dentro — antes encostavam nas bordas e cortavam em tela baixa. Menus de seleção, popovers e dicas também ganharam limite de largura e margem de colisão.
+- **Árvore da trilha**: o cabeçalho do módulo e a linha do tópico quebram em duas linhas no celular (título em cima, botões embaixo), a indentação encolhe e os ícones de ação ganham área de toque maior. A partir de `sm` o desenho é o de antes.
+- **Calendário**: abre na visão "Dia" no celular (a semana tem 7 colunas e obrigava a rolar de lado); a visão de dia ocupa a largura toda; o mês mostra bolinhas coloridas no lugar de títulos cortados.
+- **Mapa de calor**: continua rolando de lado, mas agora já abre na ponta direita (dias mais recentes) — `RolagemLateral`. Tentei `flex-row-reverse`/`direction: rtl` antes: em row-reverse o excesso vai para a esquerda e não dá para rolar até ele.
+- **Campos com 16px no celular** (CSS global, só até 767px): o Safari do iPhone dá zoom automático em campos com fonte menor e a página "pula".
+- **`overflow-x: clip` no body**: rede de segurança contra vazamento futuro; `clip` (e não `hidden`) para não quebrar o cabeçalho fixo.
+- **Botões sem quebra de linha** (`whitespace-nowrap`) e títulos longos com `break-words`.
+- **Aviso de hidratação do arrastar-e-soltar** (`aria-describedby` do dnd-kit) corrigido com `id` estável no `DndContext`.
+- **Como testar sem dispositivo**: viewport de 375px no navegador do app. A captura de tela erra o deslocamento quando a página está rolada; o truque é usar um viewport alto (375×1500) e capturar sem rolar.
+- Não coberto: teste em aparelho real (toque, teclado virtual, notch) — só emulação.
+
 ## Outras decisões de execução
 
 - Commits pequenos e descritivos, em português, um por unidade de trabalho.

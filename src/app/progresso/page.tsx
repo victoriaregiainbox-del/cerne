@@ -57,7 +57,7 @@ export default async function ProgressoPage() {
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 space-y-10 px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl flex-1 space-y-10 px-4 py-6 sm:py-10 sm:px-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold text-fg">Seu crescimento</h1>

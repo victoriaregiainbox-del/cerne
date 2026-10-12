@@ -22,6 +22,7 @@ export function PopoverContent({
       <PopoverPrimitive.Content
         align={align}
         sideOffset={8}
+        collisionPadding={8}
         // O Radix move o foco pra dentro do popover assim que ele abre — bug
         // real encontrado: um popover aberto de dentro do menu flutuante do
         // editor (ex.: o de cor) fazia o ProseMirror perder o foco no

@@ -28,7 +28,7 @@ export default async function CalendarioPage({
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:py-8 sm:px-6">
       <CalendarioClient
         trilhas={trilhas}
         disponibilidadeInicial={{ faixas: disponibilidade.faixas, horasSemanais: disponibilidade.horasSemanais }}

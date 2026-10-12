@@ -1,4 +1,5 @@
 import { Card } from "@/components/ui/card";
+import { RolagemLateral } from "@/components/ui/rolagem-lateral";
 import { formatarDataPorExtenso, formatarHoras } from "@/lib/growth/format";
 
 // Mapa de calor no estilo GitHub: um quadrado por dia, 365 dias, intensidade
@@ -84,7 +85,7 @@ export function HeatmapAnual({ dados }: { dados: Array<{ data: string; segundos:
     <Card className="space-y-4">
       <h3 className="text-sm font-semibold text-fg">Mapa de calor anual</h3>
 
-      <div className="overflow-x-auto">
+      <RolagemLateral>
         <svg
           viewBox={`0 0 ${largura} ${altura}`}
           width={largura}
@@ -144,7 +145,7 @@ export function HeatmapAnual({ dados }: { dados: Array<{ data: string; segundos:
             );
           })}
         </svg>
-      </div>
+      </RolagemLateral>
 
       <div className="flex items-center gap-2 text-xs text-fg-subtle">
         <span>Menos</span>

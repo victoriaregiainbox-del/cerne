@@ -98,9 +98,9 @@ function TituloEditavel({
         }}
         aria-label={`Renomear "${valor}"`}
         title="Clique para renomear"
-        className={`group flex items-center gap-1.5 text-left ${className ?? ""}`}
+        className={`group flex min-w-0 max-w-full items-center gap-1.5 text-left ${className ?? ""}`}
       >
-        <span className={tamanho === "sm" ? "text-sm" : "font-medium text-fg"}>{valor}</span>
+        <span className={`min-w-0 break-words ${tamanho === "sm" ? "text-sm" : "font-medium text-fg"}`}>{valor}</span>
         <Pencil className="h-3 w-3 shrink-0 text-fg-subtle opacity-60 group-hover:opacity-100 group-focus-visible:opacity-100" />
       </button>
     );
@@ -134,7 +134,7 @@ function TituloEditavel({
   }
 
   return (
-    <div className="space-y-1">
+    <div className="min-w-0 space-y-1">
       <div className="flex items-center gap-1.5">
         <Input
           autoFocus
@@ -240,7 +240,7 @@ export function TrackTree({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="space-y-2">
+        <div className="min-w-0 max-w-full space-y-2">
           <div className="flex items-center gap-2.5">
             <span className={`h-3.5 w-3.5 shrink-0 rounded-full ${cor.bg}`} aria-hidden="true" />
             <TituloEditavel
@@ -249,14 +249,14 @@ export function TrackTree({
                 await atualizarTrilhaAction(trilha.id, { titulo: novoTitulo });
                 atualizar();
               }}
-              className="text-2xl"
+              className="text-xl sm:text-2xl"
             />
             {trilha.status === "ARQUIVADA" ? <Badge tom="neutro">Arquivada</Badge> : null}
           </div>
           {trilha.description ? <p className="max-w-xl text-sm text-fg-muted">{trilha.description}</p> : null}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={`/trilhas/${trilha.id}/flashcards`} className={buttonClasses("secundaria", "sm")}>
             <Layers className="h-4 w-4" /> Flashcards
           </Link>
@@ -390,9 +390,10 @@ function NovoEixoBotao({ trilhaId, onCriado }: { trilhaId: string; onCriado: () 
   }
 
   return (
-    <Card className="flex max-w-md items-center gap-2">
+    <Card className="flex max-w-md flex-wrap items-center gap-2">
       <Input
         autoFocus
+        className="min-w-0 flex-1 basis-40"
         placeholder="Nome do eixo"
         value={titulo}
         onChange={(event) => setTitulo(event.target.value)}
@@ -440,13 +441,19 @@ function AxisSection({
   }
 
   return (
-    <Card>
-      <div className="flex items-center gap-2">
+    <Card className="p-3 sm:p-5">
+      <div className="flex items-center gap-1 sm:gap-2">
         {alcaDeArrasto}
-        <button type="button" onClick={() => setExpandido((v) => !v)} className="text-fg-muted">
+        <button
+          type="button"
+          onClick={() => setExpandido((v) => !v)}
+          className="rounded p-1.5 text-fg-muted sm:p-0"
+          aria-label={expandido ? `Recolher o eixo ${eixo.title}` : `Expandir o eixo ${eixo.title}`}
+          aria-expanded={expandido}
+        >
           {expandido ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </button>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <TituloEditavel
             valor={eixo.title}
             onSalvar={async (novoTitulo) => {
@@ -455,11 +462,11 @@ function AxisSection({
             }}
           />
         </div>
-        <span className="text-xs text-fg-subtle">{progresso}%</span>
+        <span className="shrink-0 text-xs text-fg-subtle">{progresso}%</span>
         <button
           type="button"
           onClick={handleRemover}
-          className="rounded p-1 text-fg-subtle hover:bg-danger-soft-bg hover:text-danger"
+          className="shrink-0 rounded p-2 text-fg-subtle hover:bg-danger-soft-bg hover:text-danger sm:p-1"
           aria-label={`Remover eixo ${eixo.title}`}
         >
           <Trash2 className="h-4 w-4" />
@@ -467,7 +474,7 @@ function AxisSection({
       </div>
 
       {expandido ? (
-        <div className="ml-8 mt-3 space-y-3 border-l border-border pl-4">
+        <div className="ml-3 mt-3 space-y-3 border-l border-border pl-2.5 sm:ml-8 sm:pl-4">
           <SortableList
             ids={eixo.modules.map((m) => m.id)}
             onReorder={handleReordenarModulos}
@@ -526,14 +533,14 @@ function NovoModuloBotao({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Input
         autoFocus
         placeholder="Nome do módulo"
         value={titulo}
         onChange={(event) => setTitulo(event.target.value)}
         onKeyDown={(event) => event.key === "Enter" && criar()}
-        className="h-8 text-sm"
+        className="h-8 min-w-0 flex-1 basis-40 text-sm"
       />
       <Button tamanho="sm" onClick={criar}>
         Adicionar
@@ -590,13 +597,22 @@ function ModuleCard({
   }
 
   return (
-    <div id={`modulo-${modulo.id}`} className="rounded-lg border border-border bg-bg-subtle p-3 transition-colors">
-      <div className="flex items-center gap-2">
+    <div id={`modulo-${modulo.id}`} className="rounded-lg border border-border bg-bg-subtle p-2.5 transition-colors sm:p-3">
+      {/* No celular o título ocupa a primeira linha e os botões (progresso,
+          anotações, estudar, remover) descem para a segunda; a partir de `sm`
+          tudo volta a ficar numa linha só. */}
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-2 sm:gap-x-2">
         {alcaDeArrasto}
-        <button type="button" onClick={() => setExpandido((v) => !v)} className="text-fg-muted">
+        <button
+          type="button"
+          onClick={() => setExpandido((v) => !v)}
+          className="rounded p-1.5 text-fg-muted sm:p-0"
+          aria-label={expandido ? `Recolher o módulo ${modulo.title}` : `Expandir o módulo ${modulo.title}`}
+          aria-expanded={expandido}
+        >
           {expandido ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </button>
-        <div className="flex-1">
+        <div className="min-w-0 flex-1 basis-40">
           <TituloEditavel
             valor={modulo.title}
             tamanho="sm"
@@ -606,6 +622,7 @@ function ModuleCard({
             }}
           />
         </div>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:flex-nowrap">
         <span className="text-xs text-fg-subtle">{progresso}%</span>
         {modulo.notes.length > 0 ? (
           <Tooltip conteudo={`${modulo.notes.length} ${modulo.notes.length === 1 ? "anotação" : "anotações"} neste módulo — clique para ver`}>
@@ -615,7 +632,7 @@ function ModuleCard({
                 setExpandido(true);
                 setNotasAbertas(true);
               }}
-              className="inline-flex items-center gap-1 rounded-md bg-primary-soft-bg px-1.5 py-1 text-xs font-medium text-primary-soft-fg transition-colors hover:opacity-80"
+              className="inline-flex items-center gap-1 rounded-md bg-primary-soft-bg px-2 py-1.5 text-xs font-medium sm:px-1.5 sm:py-1 text-primary-soft-fg transition-colors hover:opacity-80"
               aria-label={`Ver ${modulo.notes.length} ${modulo.notes.length === 1 ? "anotação" : "anotações"} do módulo ${modulo.title}`}
             >
               <NotebookPen className="h-3.5 w-3.5" />
@@ -629,7 +646,7 @@ function ModuleCard({
               type="button"
               onClick={handleMarcarEstudado}
               aria-pressed={!!modulo.manualCompletedAt}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs font-medium transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-xs font-medium transition-colors sm:py-1 ${
                 modulo.manualCompletedAt
                   ? "border-transparent bg-success-soft-bg text-success-soft-fg"
                   : "border-border-strong text-fg-muted hover:text-fg"
@@ -654,15 +671,16 @@ function ModuleCard({
         <button
           type="button"
           onClick={handleRemover}
-          className="rounded p-1 text-fg-subtle hover:bg-danger-soft-bg hover:text-danger"
+          className="ml-auto rounded p-2 text-fg-subtle hover:bg-danger-soft-bg hover:text-danger sm:ml-0 sm:p-1"
           aria-label={`Remover módulo ${modulo.title}`}
         >
           <Trash2 className="h-4 w-4" />
         </button>
+        </div>
       </div>
 
       {expandido ? (
-        <div className="ml-8 mt-3 space-y-3 border-l border-border pl-4">
+        <div className="ml-2 mt-3 space-y-3 border-l border-border pl-2.5 sm:ml-8 sm:pl-4">
           {modulo.description ? <p className="text-sm text-fg-muted">{modulo.description}</p> : null}
 
           <DetalhesModulo modulo={modulo} />
@@ -715,7 +733,7 @@ function DetalhesModulo({ modulo }: { modulo: ModuloT }) {
 
   if (!aberto) {
     return (
-      <button type="button" onClick={() => setAberto(true)} className="text-xs font-medium text-fg-muted hover:text-fg hover:underline">
+      <button type="button" onClick={() => setAberto(true)} className="py-1 text-left text-xs font-medium text-fg-muted hover:text-fg hover:underline">
         Ver objetivos, critério de domínio e glossário
       </button>
     );
@@ -806,14 +824,14 @@ function NovoTopicoBotao({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Input
         autoFocus
         placeholder="Nome do tópico"
         value={titulo}
         onChange={(event) => setTitulo(event.target.value)}
         onKeyDown={(event) => event.key === "Enter" && criar()}
-        className="h-8 text-sm"
+        className="h-8 min-w-0 flex-1 basis-40 text-sm"
       />
       <Button tamanho="sm" onClick={criar}>
         Adicionar
@@ -857,9 +875,9 @@ function TopicRow({
 
   return (
     <div id={`topico-${topico.id}`} className="space-y-1 rounded-md transition-colors">
-      <div className="flex items-center gap-2 rounded-md py-1 hover:bg-surface">
+      <div className="flex flex-wrap items-center gap-x-1 gap-y-1 rounded-md py-1 hover:bg-surface sm:gap-x-2">
         {alcaDeArrasto}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-32">
           <TituloEditavel
             valor={topico.title}
             tamanho="sm"
@@ -873,7 +891,7 @@ function TopicRow({
         <button
           type="button"
           onClick={() => onAbrirSessao({ moduleId, topicId: topico.id, titulo: topico.title })}
-          className="rounded p-1 text-fg-subtle hover:bg-bg-subtle hover:text-fg"
+          className="rounded p-2 text-fg-subtle hover:bg-bg-subtle hover:text-fg sm:p-1"
           aria-label={`Estudar ${topico.title}`}
         >
           <PlayCircle className="h-4 w-4" />
@@ -887,7 +905,7 @@ function TopicRow({
         >
           <Link
             href={`/anotacoes/nova?topicId=${topico.id}`}
-            className={`inline-flex items-center gap-0.5 rounded p-1 hover:bg-bg-subtle ${
+            className={`inline-flex items-center gap-0.5 rounded p-2 hover:bg-bg-subtle sm:p-1 ${
               quantidadeAnotacoes > 0 ? "text-primary" : "text-fg-subtle hover:text-fg"
             }`}
             aria-label={`Nova anotação sobre ${topico.title}`}
@@ -900,7 +918,7 @@ function TopicRow({
         <button
           type="button"
           onClick={handleRemover}
-          className="rounded p-1 text-fg-subtle hover:bg-danger-soft-bg hover:text-danger"
+          className="rounded p-2 text-fg-subtle hover:bg-danger-soft-bg hover:text-danger sm:p-1"
           aria-label={`Remover tópico ${topico.title}`}
         >
           <Trash2 className="h-4 w-4" />

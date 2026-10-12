@@ -27,7 +27,7 @@ export default async function ConfiguracoesPage({
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-2xl flex-1 space-y-6 px-4 py-6 sm:py-10 sm:px-6">
       <h1 className="text-2xl font-semibold text-fg">Configurações</h1>
 
       {params.google_ok ? (

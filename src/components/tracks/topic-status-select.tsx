@@ -32,7 +32,7 @@ export function TopicStatusSelect({
       <IconeAtual className="h-4 w-4 shrink-0" />
       <Select value={value} disabled={disabled} onValueChange={(valor) => onChange(valor as TopicStatus)}>
         <SelectTrigger
-          className="h-auto w-auto gap-1 rounded-md border-border-strong py-1 pl-2 pr-1.5 text-xs font-medium text-inherit"
+          className="h-auto min-h-0 w-auto gap-1 rounded-md border-border-strong py-1 pl-2 pr-1.5 text-xs font-medium text-inherit"
           aria-label="Status do tópico"
         >
           <SelectValue />

@@ -153,7 +153,7 @@ export function TranslatorPanelButton() {
       <DialogTrigger asChild>
         <button
           type="button"
-          className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg"
+          className="rounded-md p-2.5 text-fg-muted hover:bg-bg-subtle hover:text-fg lg:p-1.5"
           aria-label="Tradutor inglês-português"
           title="Tradutor (Ctrl+Shift+L)"
         >

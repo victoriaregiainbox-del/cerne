@@ -74,7 +74,7 @@ export function NotificationBell() {
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="relative rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg"
+          className="relative rounded-md p-2.5 text-fg-muted hover:bg-bg-subtle hover:text-fg lg:p-1.5"
           aria-label={naoLidas > 0 ? `Notificações (${naoLidas} não lidas)` : "Notificações"}
         >
           <Bell className="h-4 w-4" />

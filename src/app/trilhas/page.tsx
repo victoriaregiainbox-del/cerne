@@ -21,7 +21,7 @@ export default async function TrilhasPage() {
   const arquivadas = trilhas.filter((t) => t.status === "ARQUIVADA");
 
   return (
-    <main className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-4 py-6 sm:py-10 sm:px-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold text-fg">Minhas trilhas</h1>

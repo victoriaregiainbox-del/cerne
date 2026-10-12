@@ -23,7 +23,7 @@ export default async function MetasPage() {
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
+    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:py-8 sm:px-6">
       <MetasClient metasIniciais={metas} trilhas={trilhas} />
     </main>
   );

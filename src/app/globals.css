@@ -440,3 +440,42 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------------------------------------------------------------------
+ * Celular
+ *
+ * - `overflow-x: clip` no body é só uma rede de segurança: se algum
+ *   elemento ainda vazar para fora da tela, a página não ganha rolagem
+ *   lateral (diferente de `hidden`, o `clip` não cria um contêiner de
+ *   rolagem, então o cabeçalho `sticky` continua funcionando).
+ * - No iPhone, o Safari dá zoom automático em qualquer campo com fonte
+ *   menor que 16px ao tocar nele — e a página fica "pulando". Subir os
+ *   campos para 16px só em tela pequena evita isso sem mexer no desktop.
+ * - Texto longo sem espaço (link, URL, código) quebra em vez de empurrar a
+ *   largura da página.
+ * --------------------------------------------------------------------- */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  overflow-x: clip;
+}
+
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+.tiptap-conteudo {
+  overflow-wrap: anywhere;
+}
+
+.tiptap-conteudo img {
+  max-width: 100%;
+  height: auto;
+}

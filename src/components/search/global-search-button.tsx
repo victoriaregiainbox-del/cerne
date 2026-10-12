@@ -200,7 +200,7 @@ export function GlobalSearchButton() {
       <DialogTrigger asChild>
         <button
           type="button"
-          className="rounded-md p-1.5 text-fg-muted hover:bg-bg-subtle hover:text-fg"
+          className="rounded-md p-2.5 text-fg-muted hover:bg-bg-subtle hover:text-fg lg:p-1.5"
           aria-label="Buscar em todo o portal"
           title="Buscar (Ctrl+K)"
         >
@@ -208,7 +208,7 @@ export function GlobalSearchButton() {
         </button>
       </DialogTrigger>
 
-      <DialogContent titulo="Busca global" className="max-w-xl" classNameConteudo="p-0">
+      <DialogContent titulo="Busca global" className="max-w-xl" classNameConteudo="p-0 sm:p-0">
         <div className="border-b border-border p-4">
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />

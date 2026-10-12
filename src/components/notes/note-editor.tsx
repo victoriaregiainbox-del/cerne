@@ -392,7 +392,7 @@ export function NoteEditor({ anotacaoInicial, trilhas, topicIdInicial, trackIdIn
         <NoteBreadcrumb migalhas={migalhas} />
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold text-fg">{titulo}</h1>
+            <h1 className="break-words text-2xl font-semibold text-fg">{titulo}</h1>
           </div>
           <div className="flex shrink-0 gap-2">
             <Button variante="secundaria" tamanho="sm" onClick={iniciarEdicao}>

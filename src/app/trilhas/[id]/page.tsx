@@ -34,7 +34,7 @@ export default async function TrilhaPage({
   if (!trilha) notFound();
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:py-10 sm:px-6">
       <TrackTree trilha={trilha} focoId={foco} driveDisponivel={statusGoogle.driveEnabled} />
     </main>
   );

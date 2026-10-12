@@ -26,7 +26,7 @@ export default async function AnotacaoPage({ params }: { params: Promise<{ id: s
   if (!anotacao) notFound();
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:py-10 sm:px-6">
       <NoteEditor anotacaoInicial={anotacao} trilhas={trilhas} />
     </main>
   );

@@ -44,7 +44,7 @@ export default async function RelatorioDaSemanaPage({
   const totalHorasAtividade = data.distribuicaoAtividade.reduce((soma, a) => soma + a.segundos, 0);
 
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 space-y-8 px-4 py-10 sm:px-6 print:max-w-full print:py-6">
+    <main className="mx-auto w-full max-w-3xl flex-1 space-y-8 px-4 py-6 sm:py-10 sm:px-6 print:max-w-full print:py-6">
       <div className="flex items-start justify-between gap-4 print:hidden">
         <Link
           href="/relatorios"

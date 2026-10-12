@@ -30,7 +30,7 @@ export default async function AnotacoesDaTrilhaPage({ params }: { params: Promis
   if (!trilha) notFound();
 
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6 sm:py-10 sm:px-6">
       <Link
         href={`/trilhas/${trilha.id}`}
         className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-fg-muted hover:text-fg"
@@ -41,7 +41,7 @@ export default async function AnotacoesDaTrilhaPage({ params }: { params: Promis
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <NotebookPen className="h-6 w-6 text-fg-muted" />
-          <h1 className="text-2xl font-semibold text-fg">Anotações de {trilha.title}</h1>
+          <h1 className="break-words text-2xl font-semibold text-fg">Anotações de {trilha.title}</h1>
         </div>
         <Link href={`/anotacoes/nova?trackId=${trilha.id}`} className={buttonClasses("primaria", "md")}>
           <Plus className="h-4 w-4" /> Nova anotação

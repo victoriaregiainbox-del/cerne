@@ -101,6 +101,16 @@ export function CalendarioClient({
   trilhaPreSelecionadaId?: string;
 }) {
   const [visao, setVisao] = useState<Visao>("semana");
+
+  // No celular a semana (7 colunas) não cabe sem rolar de lado, então a
+  // tela abre na visão de dia. Feito num efeito (e não no estado inicial)
+  // para o primeiro desenho ser igual ao do servidor e não gerar aviso de
+  // hidratação; quem troca de visão depois continua escolhendo à vontade.
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 639px)").matches) {
+      queueMicrotask(() => setVisao("dia"));
+    }
+  }, []);
   const [dataReferencia, setDataReferencia] = useState(() => inicioDoDia(new Date()));
   const [eventos, setEventos] = useState<EventoCalendario[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -224,7 +234,7 @@ export function CalendarioClient({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Button variante="fantasma" tamanho="sm" onClick={() => navegar(-1)} aria-label="Período anterior">
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -237,7 +247,7 @@ export function CalendarioClient({
           <span className="ml-1 text-sm font-medium capitalize text-fg">{rotuloIntervalo}</span>
         </div>
 
-        <div className="flex items-center gap-1 rounded-lg border border-border bg-bg-subtle p-1">
+        <div className="flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border bg-bg-subtle p-1">
           {(
             [
               ["dia", "Dia"],
@@ -250,7 +260,7 @@ export function CalendarioClient({
               type="button"
               onClick={() => setVisao(valor)}
               className={cn(
-                "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                "rounded-md px-3 py-2 text-sm font-medium transition-colors sm:py-1.5",
                 visao === valor ? "bg-surface text-fg shadow-sm" : "text-fg-muted hover:text-fg"
               )}
             >
@@ -259,7 +269,7 @@ export function CalendarioClient({
           ))}
           <Link
             href="/calendario/linha-do-tempo"
-            className="flex items-center gap-1 rounded-md px-3 py-1.5 text-sm font-medium text-fg-muted hover:text-fg"
+            className="flex items-center gap-1 rounded-md px-3 py-2 text-sm font-medium text-fg-muted hover:text-fg sm:py-1.5"
           >
             <History className="h-3.5 w-3.5" /> Linha do tempo
           </Link>
@@ -327,8 +337,8 @@ function GradeDeHoras({
 
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-      <div className="flex min-w-[640px]">
-        <div className="w-14 shrink-0 border-r border-border">
+      <div className={cn("flex", dias.length > 1 && "min-w-[640px]")}>
+        <div className="w-12 shrink-0 border-r border-border sm:w-14">
           <div className="h-10 border-b border-border" />
           {horas.map((hora) => (
             <div key={hora} style={{ height: ALTURA_HORA_PX }} className="border-b border-border/60 pr-2 text-right text-[11px] text-fg-subtle">
@@ -343,7 +353,7 @@ function GradeDeHoras({
           const hoje = mesmoDia(dia, new Date());
 
           return (
-            <div key={diaISO} className="flex-1 border-r border-border last:border-r-0">
+            <div key={diaISO} className="min-w-0 flex-1 border-r border-border last:border-r-0">
               <div className={cn("flex h-10 flex-col items-center justify-center border-b border-border text-xs", hoje && "bg-primary-soft-bg")}>
                 <span className={cn("font-medium", hoje ? "text-primary-soft-fg" : "text-fg")}>
                   {DIAS_DA_SEMANA_ABREVIADOS[dia.getDay()]} {dia.getDate()}
@@ -445,7 +455,7 @@ function GradeMes({
   return (
     <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-border bg-border">
       {DIAS_DA_SEMANA_ABREVIADOS.map((rotulo) => (
-        <div key={rotulo} className="bg-bg-subtle p-2 text-center text-xs font-medium uppercase text-fg-muted">
+        <div key={rotulo} className="bg-bg-subtle p-1 text-center text-[10px] font-medium uppercase text-fg-muted sm:p-2 sm:text-xs">
           {rotulo}
         </div>
       ))}
@@ -462,14 +472,25 @@ function GradeMes({
             type="button"
             onClick={() => onClickDia(dia)}
             className={cn(
-              "min-h-[96px] space-y-1 bg-surface p-1.5 text-left align-top transition-colors hover:bg-bg-subtle",
+              "min-h-[60px] min-w-0 space-y-1 bg-surface p-1 text-left align-top transition-colors hover:bg-bg-subtle sm:min-h-[96px] sm:p-1.5",
               foraDoMes && "opacity-50"
             )}
           >
             <span className={cn("inline-flex h-5 w-5 items-center justify-center rounded-full text-xs", hoje ? "bg-primary text-primary-fg" : "text-fg")}>
               {dia.getDate()}
             </span>
-            <div className="space-y-0.5">
+            <div className="flex flex-wrap gap-0.5 sm:hidden" aria-hidden="true">
+              {eventosDoDia.slice(0, 6).map((evento) => {
+                const cor = evento.track ? corDaTrilha(evento.track.color) : null;
+                return (
+                  <span
+                    key={evento.id}
+                    className={cn("h-1.5 w-1.5 rounded-full", cor ? cor.bg : "bg-fg-subtle", evento.concluido && "opacity-50")}
+                  />
+                );
+              })}
+            </div>
+            <div className="hidden space-y-0.5 sm:block">
               {eventosDoDia.slice(0, 3).map((evento) => {
                 const cor = evento.track ? corDaTrilha(evento.track.color) : null;
                 return (

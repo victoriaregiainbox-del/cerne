@@ -64,7 +64,7 @@ function VerificarEmailConteudo() {
 
 export default function VerificarEmailPage() {
   return (
-    <main className="flex flex-1 items-center justify-center bg-bg-subtle px-4 py-16">
+    <main className="flex flex-1 items-center justify-center bg-bg-subtle px-4 py-8 sm:py-16">
       <Suspense>
         <VerificarEmailConteudo />
       </Suspense>

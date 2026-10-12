@@ -186,7 +186,7 @@ export function NovaTrilhaFlow() {
             className="text-xl font-semibold"
           />
         ) : (
-          <h1 className="text-2xl font-semibold text-fg">{blueprint.titulo}</h1>
+          <h1 className="break-words text-2xl font-semibold text-fg">{blueprint.titulo}</h1>
         )}
         <p className="text-sm text-fg-muted">{blueprint.descricao}</p>
         <Badge tom={resultado.origem === "CURADA" ? "sucesso" : "info"}>

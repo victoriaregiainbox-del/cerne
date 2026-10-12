@@ -19,7 +19,7 @@ export default async function RevisaoPage() {
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-2xl flex-1 space-y-8 px-4 py-10 sm:px-6">
+    <main className="mx-auto w-full max-w-2xl flex-1 space-y-8 px-4 py-6 sm:py-10 sm:px-6">
       <div>
         <h1 className="text-2xl font-semibold text-fg">Revisão de hoje</h1>
         <p className="text-sm text-fg-muted">

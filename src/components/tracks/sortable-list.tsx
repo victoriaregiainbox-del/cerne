@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import {
   DndContext,
   closestCenter,
@@ -36,6 +36,9 @@ export function SortableList({
   children: ReactNode;
   className?: string;
 }) {
+  // id estável: sem ele o dnd-kit gera um contador global que difere entre o
+  // servidor e o navegador (aviso de hidratação em aria-describedby).
+  const idDoContexto = useId();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
@@ -56,7 +59,7 @@ export function SortableList({
   }
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+    <DndContext id={idDoContexto} sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <div className={className}>{children}</div>
       </SortableContext>

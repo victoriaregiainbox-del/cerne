@@ -12,7 +12,8 @@ export function Tooltip({ conteudo, children }: { conteudo: string; children: Re
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Content
           sideOffset={6}
-          className="z-50 rounded-md bg-fg px-2.5 py-1.5 text-xs font-medium text-bg shadow-md"
+          collisionPadding={8}
+          className="z-50 max-w-[min(20rem,calc(100vw-1rem))] rounded-md bg-fg px-2.5 py-1.5 text-xs font-medium text-bg shadow-md"
         >
           {conteudo}
           <TooltipPrimitive.Arrow className="fill-fg" />

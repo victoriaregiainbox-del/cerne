@@ -232,7 +232,7 @@ export function HighlightColorPicker({
             variante="fantasma"
             tamanho="sm"
             onMouseDown={(e) => e.preventDefault()}
-            className={cn("relative h-8 w-8 p-0", classNameTrigger)}
+            className={cn("relative h-9 w-9 p-0 sm:h-8 sm:w-8", classNameTrigger)}
             aria-label="Cor e destaque"
           >
             {corIndicadorFundo ? (

@@ -420,6 +420,20 @@ Relato: num curso em que quase todos os tópicos têm anotação, o caderno lara
 - **Como testar sem dispositivo**: viewport de 375px no navegador do app. A captura de tela erra o deslocamento quando a página está rolada; o truque é usar um viewport alto (375×1500) e capturar sem rolar.
 - Não coberto: teste em aparelho real (toque, teclado virtual, notch) — só emulação.
 
+## Questões geradas a partir das anotações (dezembro/2026)
+
+Na tela de questões da trilha, o botão **"Gerar com base nas anotações"** lê o texto das anotações (da trilha toda ou de um módulo) e cria 5, 10 ou 15 questões de revisão, dos 4 tipos (múltipla escolha, verdadeiro/falso, resposta curta, associação), já salvas na lista.
+
+- **Usa a OpenAI (`gpt-4o`, a mesma `OPENAI_API_KEY` do assistente), não a Anthropic.** A `ANTHROPIC_API_KEY` configurada na Vercel é, na verdade, uma chave da OpenAI — qualquer chamada à Anthropic falha lá. O botão antigo "Gerar questões com IA" (que parte só dos títulos dos tópicos do módulo) continua nesse caminho quebrado e só aparece em trilhas com módulos.
+- **Funciona em trilha sem módulos**: anotações podem ter só a trilha (`Note.trackId`). A busca pega as anotações com a trilha marcada **ou** com módulo da trilha. `Question.moduleId` é opcional.
+- **Cada questão vai para o módulo da anotação de origem**: as anotações são numeradas no pedido ("Anotação 3") e a IA devolve o número; número inválido = questão sem módulo.
+- **Texto completo, com gabarito**: `extrairTextoDaAnotacao` (`src/lib/notes/texto-completo.ts`) mantém um parágrafo por linha e inclui alternativas e gabarito das perguntas de múltipla escolha coladas de cursos, que a IA pode reaproveitar.
+- **Limites**: 12 mil caracteres por anotação e 60 mil no total (as mais recentes primeiro). Passou disso, o diálogo avisa que só o começo foi lido e sugere gerar por módulo.
+- **A action devolve `{ ok, erro }` em vez de lançar**: em produção o Next esconde a mensagem de erros lançados por server actions, e a pessoa precisa ler "sem anotações" ou "IA sobrecarregada".
+- **`maxDuration = 120` na página** (vale para as server actions dela): a geração leva de 10 s a ~1 min.
+- Resposta curta é corrigida por texto exato (sem acento/maiúscula), então o prompt pede termo curto e inequívoco.
+- Testado ao vivo (conta descartável, apagada depois): 2 anotações → 4 questões coerentes, módulo certo em cada uma. Não testado: 15 questões com anotações enormes.
+
 ## Outras decisões de execução
 
 - Commits pequenos e descritivos, em português, um por unidade de trabalho.

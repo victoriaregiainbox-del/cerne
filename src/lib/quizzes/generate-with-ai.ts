@@ -20,7 +20,7 @@ function obterCliente(): Anthropic {
   return new Anthropic({ apiKey });
 }
 
-function paraJsonSchema(schema: z.ZodType): Record<string, unknown> {
+export function paraJsonSchema(schema: z.ZodType): Record<string, unknown> {
   const jsonSchema = z.toJSONSchema(schema, { target: "draft-7" }) as Record<string, unknown>;
   delete jsonSchema.$schema;
   return jsonSchema;
@@ -33,7 +33,7 @@ const opcaoGeradaSchema = z.object({
 
 const TIPO_QUESTAO_GERADA = ["MULTIPLA_ESCOLHA", "VERDADEIRO_FALSO", "RESPOSTA_CURTA", "ASSOCIACAO"] as const;
 
-const questaoGeradaSchema = z.object({
+export const questaoGeradaSchema = z.object({
   tipo: z.enum(TIPO_QUESTAO_GERADA),
   enunciado: z.string().min(10).max(800),
   dificuldade: z.enum(DIFICULDADE),
@@ -55,7 +55,7 @@ const listaQuestoesGeradasSchema = z.object({
   questoes: z.array(questaoGeradaSchema).min(MINIMO_QUESTOES).max(MAXIMO_QUESTOES),
 });
 
-type QuestaoGerada = z.infer<typeof questaoGeradaSchema>;
+export type QuestaoGerada = z.infer<typeof questaoGeradaSchema>;
 
 export interface QuestaoPronta {
   type: TipoQuestao;
@@ -70,7 +70,7 @@ export interface QuestaoPronta {
 // alternativa marcada como correta realmente está na lista de
 // alternativas) antes de aceitar a resposta da IA. Devolve uma mensagem
 // de erro descrevendo o problema, ou null se está tudo certo.
-function validarConsistencia(questao: QuestaoGerada): string | null {
+export function validarConsistencia(questao: QuestaoGerada): string | null {
   switch (questao.tipo) {
     case "MULTIPLA_ESCOLHA": {
       if (!questao.opcoes || questao.opcoes.length < 2) {
@@ -114,7 +114,7 @@ function validarConsistencia(questao: QuestaoGerada): string | null {
   }
 }
 
-function converterQuestaoGerada(questao: QuestaoGerada): QuestaoPronta {
+export function converterQuestaoGerada(questao: QuestaoGerada): QuestaoPronta {
   switch (questao.tipo) {
     case "MULTIPLA_ESCOLHA":
       return {

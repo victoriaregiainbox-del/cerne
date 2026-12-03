@@ -5,12 +5,14 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth/auth";
 import { verificarConquistas } from "@/lib/growth/achievements";
 import * as service from "@/lib/quizzes/service";
+import { traduzirErroGeracao } from "@/lib/quizzes/generate-from-notes";
 import {
   criarQuestaoSchema,
   filtrosQuestoesSchema,
   configSimuladoSchema,
   registrarRespostaSchema,
   gerarQuestoesIaSchema,
+  gerarQuestoesDasAnotacoesSchema,
 } from "@/lib/validation/quizzes";
 
 async function exigirUsuario() {
@@ -53,6 +55,29 @@ export async function gerarQuestoesComIAAction(trackId: string, input: unknown) 
   const questoes = await service.gerarQuestoesParaModulo(userId, trackId, moduleId);
   revalidatePath(`/trilhas/${trackId}/questoes`);
   return questoes;
+}
+
+// Devolve só o resumo (quantas questões, quantas anotações) em vez das
+// questões em si: a página recarrega a lista depois, e o resumo é o que o
+// diálogo mostra à pessoa.
+export type ResultadoGeracaoDasAnotacoes =
+  | { ok: true; quantidade: number; anotacoesUsadas: number; truncado: boolean }
+  | { ok: false; erro: string };
+
+export async function gerarQuestoesDasAnotacoesAction(
+  trackId: string,
+  input: unknown
+): Promise<ResultadoGeracaoDasAnotacoes> {
+  try {
+    const userId = await exigirUsuario();
+    const dados = gerarQuestoesDasAnotacoesSchema.parse(input);
+    const resumo = await service.gerarQuestoesDasAnotacoesDaTrilha(userId, trackId, dados);
+    revalidatePath(`/trilhas/${trackId}/questoes`);
+    return { ok: true, ...resumo };
+  } catch (erro) {
+    console.error("Falha ao gerar questões a partir das anotações:", erro);
+    return { ok: false, erro: traduzirErroGeracao(erro) };
+  }
 }
 
 export async function listarSimuladosAction(trackId: string) {

@@ -129,3 +129,9 @@ export const registrarRespostaSchema = z.object({
 export const gerarQuestoesIaSchema = z.object({
   moduleId: z.string().trim().min(1),
 });
+
+// Geração a partir das anotações: sem moduleId = todas as anotações da trilha.
+export const gerarQuestoesDasAnotacoesSchema = z.object({
+  moduleId: z.string().trim().min(1).optional(),
+  quantidade: z.union([z.literal(5), z.literal(10), z.literal(15)]),
+});

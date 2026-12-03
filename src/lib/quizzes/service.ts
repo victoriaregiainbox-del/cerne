@@ -3,6 +3,8 @@ import { Prisma, type Dificuldade, type TipoQuestao } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import type { DadosCriarQuestao, DadosConfigSimulado } from "@/lib/validation/quizzes";
 import { gerarQuestoesComIA } from "@/lib/quizzes/generate-with-ai";
+import { gerarQuestoesDasAnotacoes } from "@/lib/quizzes/generate-from-notes";
+import { extrairTextoDaAnotacao } from "@/lib/notes/texto-completo";
 
 class ErroPermissao extends Error {
   constructor(mensagem = "Você não tem acesso a este recurso.") {
@@ -263,6 +265,85 @@ export async function gerarQuestoesParaModulo(userId: string, trackId: string, m
   });
 
   return criarQuestoesEmLote(userId, trackId, moduleId, questoesGeradas);
+}
+
+// Anotações da pessoa que pertencem à trilha: as marcadas com a trilha
+// (Note.trackId) e as de módulos dela — cobre também anotações antigas em que
+// só um dos dois vínculos foi preenchido.
+function filtroDeAnotacoesDaTrilha(userId: string, trackId: string, moduleId?: string): Prisma.NoteWhereInput {
+  if (moduleId) return { userId, moduleId };
+  return { userId, OR: [{ trackId }, { module: { axis: { trackId } } }] };
+}
+
+// Quantas anotações há na trilha e em cada módulo — alimenta o diálogo de
+// "gerar questões a partir das anotações" (módulo sem anotação fica desativado).
+export async function contarAnotacoesParaQuestoes(userId: string, trackId: string) {
+  await garantirDonaDaTrilha(userId, trackId);
+
+  const anotacoes = await prisma.note.findMany({
+    where: filtroDeAnotacoesDaTrilha(userId, trackId),
+    select: { moduleId: true },
+  });
+
+  const porModulo: Record<string, number> = {};
+  for (const anotacao of anotacoes) {
+    if (anotacao.moduleId) porModulo[anotacao.moduleId] = (porModulo[anotacao.moduleId] ?? 0) + 1;
+  }
+  return { total: anotacoes.length, porModulo };
+}
+
+// Lê o texto das anotações (da trilha toda ou de um módulo) e pede pra IA
+// gerar questões de revisão baseadas nelas, já persistidas no banco. Cada
+// questão fica no módulo da anotação em que se baseou.
+export async function gerarQuestoesDasAnotacoesDaTrilha(
+  userId: string,
+  trackId: string,
+  opcoes: { moduleId?: string; quantidade: number }
+) {
+  await garantirDonaDaTrilha(userId, trackId);
+  if (opcoes.moduleId) await garantirModuloNaTrilha(userId, trackId, opcoes.moduleId);
+
+  const [trilha, modulo, anotacoes] = await Promise.all([
+    prisma.track.findUniqueOrThrow({ where: { id: trackId }, select: { title: true } }),
+    opcoes.moduleId
+      ? prisma.module.findUniqueOrThrow({ where: { id: opcoes.moduleId }, select: { title: true } })
+      : null,
+    prisma.note.findMany({
+      where: filtroDeAnotacoesDaTrilha(userId, trackId, opcoes.moduleId),
+      orderBy: { updatedAt: "desc" },
+      select: { title: true, contentJson: true, moduleId: true },
+    }),
+  ]);
+
+  const resultado = await gerarQuestoesDasAnotacoes({
+    trilhaTitulo: trilha.title,
+    escopo: modulo ? `módulo "${modulo.title}"` : "todas as anotações da trilha",
+    anotacoes: anotacoes.map((anotacao) => ({
+      titulo: anotacao.title,
+      texto: extrairTextoDaAnotacao(anotacao.contentJson),
+      moduleId: anotacao.moduleId,
+    })),
+    quantidade: opcoes.quantidade,
+  });
+
+  await prisma.question.createMany({
+    data: resultado.questoes.map((questao) => ({
+      trackId,
+      moduleId: opcoes.moduleId ?? questao.moduleId,
+      type: questao.type,
+      statement: questao.statement,
+      options: questao.options ?? undefined,
+      correctAnswer: questao.correctAnswer,
+      explanation: questao.explanation,
+      difficulty: questao.difficulty,
+    })),
+  });
+
+  return {
+    quantidade: resultado.questoes.length,
+    anotacoesUsadas: resultado.anotacoesUsadas,
+    truncado: resultado.truncado,
+  };
 }
 
 // ---------------------------------------------------------------------

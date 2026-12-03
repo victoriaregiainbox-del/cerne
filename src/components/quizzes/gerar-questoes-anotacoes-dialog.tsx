@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, NotebookPen } from "lucide-react";
 
@@ -109,8 +110,17 @@ export function GerarQuestoesAnotacoesDialog({
                 escolhendo um módulo para cobrir o resto.
               </HelperText>
             ) : null}
-            <div className="flex justify-end">
-              <Button onClick={() => setAberto(false)}>Fechar</Button>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variante="secundaria" onClick={() => setAberto(false)}>
+                Fechar
+              </Button>
+              <Link
+                href={`/trilhas/${trackId}/questoes`}
+                onClick={() => setAberto(false)}
+                className={buttonClasses("primaria", "md")}
+              >
+                Responder agora
+              </Link>
             </div>
           </div>
         ) : (

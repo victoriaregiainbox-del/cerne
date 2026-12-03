@@ -513,6 +513,85 @@ export async function finalizarSimulado(userId: string, quizId: string) {
 }
 
 // ---------------------------------------------------------------------
+// Prova (responder as questões da trilha de uma vez)
+// ---------------------------------------------------------------------
+
+// Corrige uma prova: a pessoa respondeu várias questões na página e envia tudo
+// junto. Grava como um simulado já finalizado ("Prova — data") com uma tentativa
+// por questão — assim o resultado entra no histórico de simulados, no caderno
+// de erros e na taxa de acerto por módulo, igual a um simulado normal. Questão
+// sem resposta conta como errada. É AQUI que o gabarito sai do servidor: antes
+// disso a página só recebe enunciado e alternativas.
+export async function corrigirProva(
+  userId: string,
+  trackId: string,
+  questionIds: string[],
+  respostas: Record<string, unknown>
+) {
+  await garantirDonaDaTrilha(userId, trackId);
+
+  const ids = [...new Set(questionIds)];
+  const questoes = await prisma.question.findMany({ where: { id: { in: ids }, trackId } });
+  if (questoes.length === 0) throw new Error("Não há questões para corrigir.");
+
+  const porId = new Map(questoes.map((questao) => [questao.id, questao]));
+  const itens = ids
+    .map((id) => porId.get(id))
+    .filter((questao): questao is (typeof questoes)[number] => Boolean(questao))
+    .map((questao) => {
+      const resposta = respostas[questao.id] ?? null;
+      return {
+        questao,
+        resposta,
+        acertou: compararResposta(questao.type, questao.correctAnswer, resposta),
+      };
+    });
+
+  const acertos = itens.filter((item) => item.acertou).length;
+  const scorePercent = Math.round((acertos / itens.length) * 1000) / 10;
+  const agora = new Date();
+  const dataPorExtenso = agora.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+
+  const quiz = await prisma.$transaction(async (tx) => {
+    const criado = await tx.quiz.create({
+      data: {
+        userId,
+        trackId,
+        title: `Prova — ${dataPorExtenso}`,
+        config: { quantidade: itens.length, tempoMinutos: null, moduloIds: [], dificuldade: null, prova: true },
+        startedAt: agora,
+        finishedAt: agora,
+        scorePercent,
+        questions: { create: itens.map((item, indice) => ({ questionId: item.questao.id, order: indice })) },
+      },
+    });
+    await tx.questionAttempt.createMany({
+      data: itens.map((item) => ({
+        userId,
+        questionId: item.questao.id,
+        quizId: criado.id,
+        selectedAnswer: (item.resposta ?? Prisma.JsonNull) as Prisma.InputJsonValue,
+        isCorrect: item.acertou,
+      })),
+    });
+    return criado;
+  });
+
+  return {
+    quizId: quiz.id,
+    acertos,
+    total: itens.length,
+    scorePercent,
+    resultados: itens.map((item) => ({
+      id: item.questao.id,
+      acertou: item.acertou,
+      respostaCorreta: item.questao.correctAnswer,
+      explicacao: item.questao.explanation,
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------
 // Desempenho, pontos fracos e caderno de erros
 // ---------------------------------------------------------------------
 

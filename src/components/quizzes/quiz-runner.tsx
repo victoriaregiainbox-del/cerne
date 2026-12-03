@@ -9,9 +9,9 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/components/ui/toast";
-import { SELECT_VAZIO, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { registrarRespostaAction, finalizarSimuladoAction } from "@/lib/quizzes/actions";
-import { ROTULO_TIPO_QUESTAO, type OpcaoQuestao, type OpcoesAssociacao } from "./rotulos";
+import { AreaResposta } from "./area-resposta";
+import { ROTULO_TIPO_QUESTAO } from "./rotulos";
 
 interface Questao {
   id: string;
@@ -44,112 +44,6 @@ interface DesempenhoModulo {
   total: number;
   acertos: number;
   taxaAcerto: number;
-}
-
-function AreaResposta({
-  questao,
-  resposta,
-  onMudar,
-  desabilitado,
-}: {
-  questao: Questao;
-  resposta: unknown;
-  onMudar: (valor: unknown) => void;
-  desabilitado: boolean;
-}) {
-  if (questao.tipo === "MULTIPLA_ESCOLHA") {
-    const opcoes = (questao.opcoes as OpcaoQuestao[]) ?? [];
-    return (
-      <div className="space-y-2">
-        {opcoes.map((opcao) => (
-          <label
-            key={opcao.id}
-            className="flex items-center gap-2.5 rounded-lg border border-border-strong px-3 py-2 text-sm text-fg has-[:checked]:border-primary has-[:checked]:bg-primary-soft-bg"
-          >
-            <input
-              type="radio"
-              name={`questao-${questao.id}`}
-              checked={resposta === opcao.id}
-              onChange={() => onMudar(opcao.id)}
-              disabled={desabilitado}
-            />
-            {opcao.texto}
-          </label>
-        ))}
-      </div>
-    );
-  }
-
-  if (questao.tipo === "VERDADEIRO_FALSO") {
-    return (
-      <div className="flex gap-3">
-        {[
-          { valor: true, rotulo: "Verdadeiro" },
-          { valor: false, rotulo: "Falso" },
-        ].map((opcao) => (
-          <label
-            key={String(opcao.valor)}
-            className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-border-strong px-3 py-2 text-sm text-fg has-[:checked]:border-primary has-[:checked]:bg-primary-soft-bg"
-          >
-            <input
-              type="radio"
-              name={`questao-${questao.id}`}
-              checked={resposta === opcao.valor}
-              onChange={() => onMudar(opcao.valor)}
-              disabled={desabilitado}
-            />
-            {opcao.rotulo}
-          </label>
-        ))}
-      </div>
-    );
-  }
-
-  if (questao.tipo === "RESPOSTA_CURTA") {
-    return (
-      <input
-        type="text"
-        value={typeof resposta === "string" ? resposta : ""}
-        onChange={(event) => onMudar(event.target.value)}
-        disabled={desabilitado}
-        className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none focus:border-primary"
-      />
-    );
-  }
-
-  if (questao.tipo === "ASSOCIACAO") {
-    const opcoes = (questao.opcoes as OpcoesAssociacao) ?? { esquerda: [], direita: [] };
-    const pares = (resposta as Record<string, string>) ?? {};
-
-    return (
-      <div className="space-y-2">
-        {opcoes.esquerda.map((item) => (
-          <div key={item.id} className="flex items-center gap-2 text-sm">
-            <span className="w-1/2 text-fg">{item.texto}</span>
-            <Select
-              value={pares[item.id] || SELECT_VAZIO}
-              onValueChange={(valor) => onMudar({ ...pares, [item.id]: valor === SELECT_VAZIO ? "" : valor })}
-              disabled={desabilitado}
-            >
-              <SelectTrigger className="w-1/2">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={SELECT_VAZIO}>Combina com...</SelectItem>
-                {opcoes.direita.map((direita) => (
-                  <SelectItem key={direita.id} value={direita.id}>
-                    {direita.texto}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  return null;
 }
 
 function formatarCronometro(segundos: number) {

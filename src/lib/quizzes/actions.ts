@@ -13,6 +13,7 @@ import {
   registrarRespostaSchema,
   gerarQuestoesIaSchema,
   gerarQuestoesDasAnotacoesSchema,
+  corrigirProvaSchema,
 } from "@/lib/validation/quizzes";
 
 async function exigirUsuario() {
@@ -77,6 +78,34 @@ export async function gerarQuestoesDasAnotacoesAction(
   } catch (erro) {
     console.error("Falha ao gerar questões a partir das anotações:", erro);
     return { ok: false, erro: traduzirErroGeracao(erro) };
+  }
+}
+
+export type ResultadoDaProva =
+  | {
+      ok: true;
+      quizId: string;
+      acertos: number;
+      total: number;
+      scorePercent: number;
+      resultados: { id: string; acertou: boolean; respostaCorreta: unknown; explicacao: string | null }[];
+      conquistasDesbloqueadas: Awaited<ReturnType<typeof verificarConquistas>>;
+    }
+  | { ok: false; erro: string };
+
+export async function corrigirProvaAction(trackId: string, input: unknown): Promise<ResultadoDaProva> {
+  try {
+    const userId = await exigirUsuario();
+    const { questionIds, respostas } = corrigirProvaSchema.parse(input);
+    const resultado = await service.corrigirProva(userId, trackId, questionIds, respostas);
+    revalidatePath(`/trilhas/${trackId}/questoes`);
+    revalidatePath(`/trilhas/${trackId}/simulados`);
+    const conquistasDesbloqueadas = await verificarConquistas(userId);
+    return { ok: true, ...resultado, conquistasDesbloqueadas };
+  } catch (erro) {
+    console.error("Falha ao corrigir a prova:", erro);
+    const mensagem = erro instanceof Error && erro.name === "ErroPermissao" ? erro.message : null;
+    return { ok: false, erro: mensagem ?? "Não consegui corrigir a prova agora. Tente de novo em instantes." };
   }
 }
 

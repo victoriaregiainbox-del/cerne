@@ -130,6 +130,14 @@ export const gerarQuestoesIaSchema = z.object({
   moduleId: z.string().trim().min(1),
 });
 
+// Envio da prova inteira: os ids das questões exibidas e as respostas dadas
+// (o formato de cada resposta varia por tipo, então fica como "unknown" e é
+// conferido na correção, contra o gabarito de cada questão).
+export const corrigirProvaSchema = z.object({
+  questionIds: z.array(z.string().trim().min(1)).min(1).max(200),
+  respostas: z.record(z.string(), z.unknown()),
+});
+
 // Geração a partir das anotações: sem moduleId = todas as anotações da trilha.
 export const gerarQuestoesDasAnotacoesSchema = z.object({
   moduleId: z.string().trim().min(1).optional(),

@@ -434,6 +434,17 @@ Na tela de questões da trilha, o botão **"Gerar com base nas anotações"** l�
 - Resposta curta é corrigida por texto exato (sem acento/maiúscula), então o prompt pede termo curto e inequívoco.
 - Testado ao vivo (conta descartável, apagada depois): 2 anotações → 4 questões coerentes, módulo certo em cada uma. Não testado: 15 questões com anotações enormes.
 
+## Questões em formato de prova (dezembro/2026)
+
+A tela de questões da trilha passou a ter dois modos (links na mesma rota, `?modo=gerenciar`): **Responder** (padrão) e **Gerenciar questões**.
+
+- **Responder = prova**: todas as questões numeradas na página, com a pergunta em cima e os campos de resposta embaixo, e um único botão "Enviar respostas" no fim. Nada vem preenchido. Depois do envio: percentual e total de acertos no topo; cada questão ganha ✓/✗ e as opções ficam verdes (certa) e vermelhas (errada que a pessoa marcou); **só nas erradas** aparece "Resposta correta" e a explicação. Questão em branco conta como errada. Há "Refazer a prova" e filtro por módulo (quando há mais de um).
+- **O gabarito não chega ao navegador antes do envio**: a página monta a prova só com enunciado e alternativas (verificado no HTML/payload da página: sem `correctAnswer`, sem explicação). A correção acontece no servidor (`corrigirProva` em `quizzes/service.ts`), que devolve o gabarito junto com o resultado.
+- **A prova vira um simulado finalizado** ("Prova — data", `config.prova = true`) com uma `QuestionAttempt` por questão, então entra no histórico de simulados, no caderno de erros, na taxa de acerto por módulo e nas conquistas — sem tabela nova.
+- **Gerenciar** é a lista antiga (criar, editar, apagar, gerar por IA). O editor de questão mostra a resposta certa porque é para quem escreve a questão — por isso ficou separado do modo de responder. Sem nenhuma questão, a tela abre direto em Gerenciar.
+- `AreaResposta` saiu de `quiz-runner.tsx` para `area-resposta.tsx` e é usada pelo simulado e pela prova (a associação empilha no celular).
+- Não mudei a tela de resultado do simulado antigo (uma questão por vez), que mostra só ✓/✗ + explicação de todas.
+
 ## Outras decisões de execução
 
 - Commits pequenos e descritivos, em português, um por unidade de trabalho.
